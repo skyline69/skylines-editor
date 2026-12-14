@@ -14,6 +14,10 @@ assert(notify_opts.render == "wrapped-compact", "notify should keep the compact 
 assert(type(notify_opts.stages) == "table" and #notify_opts.stages == 4, "notify should use custom fast slide stages")
 assert(notify_opts.top_down == true, "notify should stack from the top-right")
 assert(notify_opts.timeout == 1500, "notify should use a shorter timeout for faster dismissal")
+assert(type(notify_opts.max_width) == "function", "notify should cap width dynamically")
+assert(type(notify_opts.max_height) == "function", "notify should cap height dynamically")
+assert(notify_opts.max_width() >= 30, "notify max_width should enforce a safe minimum for wrapping")
+assert(notify_opts.max_height() >= 5, "notify max_height should enforce a safe minimum")
 
 local open_stage = notify_opts.stages[2]({ message = { width = 60, height = 3 } })
 assert(open_stage.width[1] == 60, "slide-in stage should expand to message width")
@@ -51,12 +55,24 @@ local noice_opts = ui.noice_opts()
 assert(noice_opts.lsp.progress.enabled == true, "noice should keep LSP progress tracking enabled")
 
 local has_skip_route = false
+local has_long_notify_route = false
 for _, route in ipairs(noice_opts.routes or {}) do
 	if route.filter and route.filter.event == "lsp" and route.filter.kind == "progress" then
 		has_skip_route = route.opts and route.opts.skip == true
-		break
+	elseif route.filter and route.filter.event == "notify" and route.filter.min_height == 8 then
+		has_long_notify_route = route.view == "mini"
 	end
 end
 
 assert(has_skip_route, "noice should continue suppressing popup rendering for LSP progress")
+assert(has_long_notify_route, "noice should route long notify messages to the mini view")
+assert(
+	noice_opts.views and noice_opts.views.mini and noice_opts.views.mini.size.max_height == 4,
+	"noice mini view should cap height"
+)
+assert(
+	type(noice_opts.views.mini.size.max_width) == "number",
+	"noice mini view max_width must be a number for nui.get_layout"
+)
+assert(noice_opts.views.mini.size.max_width == 60, "noice mini view should cap width")
 assert(noice_opts.presets.command_palette == true, "noice should keep the command palette preset")

@@ -62,6 +62,12 @@ function M.notify_opts()
 	return {
 		background_colour = "Normal",
 		fps = 60,
+		max_height = function()
+			return math.max(5, math.floor(vim.o.lines * 0.25))
+		end,
+		max_width = function()
+			return math.max(30, math.floor(vim.o.columns * 0.5))
+		end,
 		render = "wrapped-compact",
 		stages = fast_slide_stages(top_down),
 		timeout = 1500,
@@ -84,10 +90,22 @@ function M.noice_opts()
 				["vim.lsp.util.stylize_markdown"] = true,
 			},
 		},
+		views = {
+			mini = {
+				size = {
+					max_height = 4,
+					max_width = 60,
+				},
+			},
+		},
 		routes = {
 			{
 				filter = { event = "lsp", kind = "progress" },
 				opts = { skip = true },
+			},
+			{
+				filter = { event = "notify", min_height = 8 },
+				view = "mini",
 			},
 		},
 		presets = {

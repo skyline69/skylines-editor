@@ -46,4 +46,33 @@ assert(
 	"diffview mapping should stay command-based so Lazy cmd stubs can load the plugin"
 )
 
+local noice_calls = {}
+local notify_dismissed = false
+vim.api.nvim_create_user_command("Noice", function(args)
+	noice_calls[#noice_calls + 1] = args.args
+end, { nargs = "?" })
+package.loaded["notify"] = {
+	dismiss = function(opts)
+		notify_dismissed = opts and opts.silent == true and opts.pending == true
+	end,
+}
+
+local md = vim.fn.maparg("<leader>md", "n", false, true)
+assert(type(md.callback) == "function", "message dismiss mapping should expose a callback")
+md.callback()
+assert(noice_calls[1] == "dismiss", "message dismiss should invoke :Noice dismiss when available")
+assert(notify_dismissed == true, "message dismiss should also dismiss nvim-notify popups")
+
+local ml = vim.fn.maparg("<leader>ml", "n", false, true)
+assert(type(ml.callback) == "function", "last message mapping should expose a callback")
+ml.callback()
+assert(noice_calls[2] == "last", "last message should invoke :Noice last when available")
+
+local mh = vim.fn.maparg("<leader>mh", "n", false, true)
+assert(type(mh.callback) == "function", "message history mapping should expose a callback")
+mh.callback()
+assert(noice_calls[3] == "history", "message history should invoke :Noice history when available")
+
+package.loaded["notify"] = nil
+pcall(vim.api.nvim_del_user_command, "Noice")
 pcall(vim.api.nvim_del_user_command, "NvimTreeToggle")

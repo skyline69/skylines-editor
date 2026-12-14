@@ -125,3 +125,30 @@ map("n", "tc", ":bd<CR>", { desc = "Close buffer", silent = true })
 
 -- Diffview -----------------------------------------------------------
 map("n", "<leader>dv", "<cmd>DiffviewOpen<CR>", { desc = "[D]iff[V]iew open" })
+
+-- Messages / notifications -------------------------------------------
+map("n", "<leader>md", function()
+	if vim.fn.exists(":Noice") == 2 then
+		vim.cmd("Noice dismiss")
+	end
+	local n = package.loaded["notify"]
+	if type(n) == "table" and type(n.dismiss) == "function" then
+		n.dismiss({ silent = true, pending = true })
+	end
+end, { desc = "[M]essages [D]ismiss", silent = true })
+
+map("n", "<leader>ml", function()
+	if vim.fn.exists(":Noice") == 2 then
+		vim.cmd("Noice last")
+	else
+		vim.cmd("messages")
+	end
+end, { desc = "[M]essages [L]ast", silent = true })
+
+map("n", "<leader>mh", function()
+	if vim.fn.exists(":Noice") == 2 then
+		vim.cmd("Noice history")
+	else
+		vim.cmd("messages")
+	end
+end, { desc = "[M]essages [H]istory", silent = true })
