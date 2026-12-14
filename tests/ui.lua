@@ -55,17 +55,25 @@ local noice_opts = ui.noice_opts()
 assert(noice_opts.lsp.progress.enabled == true, "noice should keep LSP progress tracking enabled")
 
 local has_skip_route = false
+local has_msg_noise_route = false
+local has_no_info_route = false
 local has_long_notify_route = false
 for _, route in ipairs(noice_opts.routes or {}) do
 	if route.filter and route.filter.event == "lsp" and route.filter.kind == "progress" then
 		has_skip_route = route.opts and route.opts.skip == true
-	elseif route.filter and route.filter.event == "notify" and route.filter.min_height == 8 then
-		has_long_notify_route = route.view == "mini"
+	elseif route.filter and route.filter.event == "msg_show" and type(route.filter.any) == "table" then
+		has_msg_noise_route = route.opts and route.opts.skip == true
+	elseif route.filter and route.filter.event == "notify" and route.filter.find == "No information available" then
+		has_no_info_route = route.opts and route.opts.skip == true
+	elseif route.view == "long_notify" and route.filter and type(route.filter.any) == "table" then
+		has_long_notify_route = true
 	end
 end
 
 assert(has_skip_route, "noice should continue suppressing popup rendering for LSP progress")
-assert(has_long_notify_route, "noice should route long notify messages to the mini view")
+assert(has_msg_noise_route, "noice should skip routine write/edit status messages")
+assert(has_no_info_route, "noice should skip empty LSP hover notifications")
+assert(has_long_notify_route, "noice should route long notify and LSP messages to long_notify")
 assert(
 	noice_opts.views and noice_opts.views.mini and noice_opts.views.mini.size.max_height == 4,
 	"noice mini view should cap height"
@@ -75,4 +83,9 @@ assert(
 	"noice mini view max_width must be a number for nui.get_layout"
 )
 assert(noice_opts.views.mini.size.max_width == 60, "noice mini view should cap width")
+assert(noice_opts.views.mini.align == "message-left", "noice mini view should left-align lines cleanly")
+assert(
+	noice_opts.views.long_notify and noice_opts.views.long_notify.view == "mini",
+	"long_notify should inherit from mini view"
+)
 assert(noice_opts.presets.command_palette == true, "noice should keep the command palette preset")

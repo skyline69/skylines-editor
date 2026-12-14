@@ -77,10 +77,79 @@ local servers = {
 	yamlls = {},
 }
 
+local external_library_patterns = {
+	"/.rustup/toolchains/",
+	"/.cargo/registry/",
+	"/.cargo/git/checkouts/",
+	"/go/pkg/mod/",
+	"/site-packages/",
+	"/dist-packages/",
+	"/node_modules/",
+	"/usr/include/",
+	"/Library/Developer/CommandLineTools/",
+}
+
+local function is_external_library(path)
+	if type(path) ~= "string" or path == "" then
+		return false
+	end
+	local normalized = vim.fs.normalize(path)
+	for _, pattern in ipairs(external_library_patterns) do
+		if normalized:find(pattern, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function wrap_root_dir(name, base_root_dir, root_markers)
+	return function(bufnr, on_dir)
+		local fname = vim.api.nvim_buf_get_name(bufnr)
+		if is_external_library(fname) then
+			local clients = vim.lsp.get_clients({ name = name })
+			if #clients == 0 then
+				return
+			end
+			if type(base_root_dir) ~= "function" then
+				local existing_root = clients[#clients].config.root_dir
+				if existing_root then
+					on_dir(existing_root)
+					return
+				end
+			end
+		end
+
+		if type(base_root_dir) == "function" then
+			base_root_dir(bufnr, on_dir)
+			return
+		end
+		if type(base_root_dir) == "string" then
+			on_dir(base_root_dir)
+			return
+		end
+		if type(root_markers) == "table" then
+			on_dir(vim.fs.root(bufnr, root_markers))
+		else
+			on_dir(nil)
+		end
+	end
+end
+
 for _, name in ipairs(selected.servers) do
 	local cfg = servers[name]
 	if cfg then
-		vim.lsp.config[name] = cfg
+		local ok_existing, existing = pcall(function()
+			return vim.lsp.config[name]
+		end)
+		local merged = vim.deepcopy(cfg)
+		local base_root_dir = merged.root_dir
+			or (ok_existing and type(existing) == "table" and existing.root_dir or nil)
+		local root_markers = merged.root_markers
+			or (ok_existing and type(existing) == "table" and existing.root_markers or nil)
+		if base_root_dir ~= nil or root_markers ~= nil then
+			merged.root_dir = wrap_root_dir(name, base_root_dir, root_markers)
+		end
+		vim.lsp.config[name] = merged
 	end
 end
 

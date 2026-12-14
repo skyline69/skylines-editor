@@ -92,9 +92,37 @@ function M.noice_opts()
 		},
 		views = {
 			mini = {
+				align = "message-left",
+				position = {
+					row = -2,
+					col = "100%",
+				},
 				size = {
 					max_height = 4,
 					max_width = 60,
+				},
+				border = {
+					style = "rounded",
+					padding = { 0, 1 },
+				},
+				win_options = {
+					winblend = 0,
+					wrap = true,
+					winhighlight = {
+						Normal = "Normal",
+						FloatBorder = "FloatBorder",
+					},
+				},
+			},
+			long_notify = {
+				view = "mini",
+				border = {
+					style = "rounded",
+					padding = { 0, 1 },
+					text = {
+						bottom = " ,ml full | ,md dismiss ",
+						bottom_align = "right",
+					},
 				},
 			},
 		},
@@ -104,8 +132,34 @@ function M.noice_opts()
 				opts = { skip = true },
 			},
 			{
-				filter = { event = "notify", min_height = 8 },
-				view = "mini",
+				filter = {
+					event = "msg_show",
+					any = {
+						{ find = "%d+L, %d+B" },
+						{ find = "; after #%d+" },
+						{ find = "; before #%d+" },
+						{ find = "%d+ fewer lines" },
+						{ find = "%d+ more lines" },
+						{ find = "%d+ lines yanked" },
+						{ find = "^search hit " },
+					},
+				},
+				opts = { skip = true },
+			},
+			{
+				filter = { event = "notify", find = "No information available" },
+				opts = { skip = true },
+			},
+			{
+				filter = {
+					any = {
+						{ event = "notify", min_height = 6 },
+						{ event = "notify", min_length = 240 },
+						{ event = "lsp", kind = "message", min_height = 6 },
+						{ event = "lsp", kind = "message", min_length = 240 },
+					},
+				},
+				view = "long_notify",
 			},
 		},
 		presets = {
