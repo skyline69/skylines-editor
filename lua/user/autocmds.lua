@@ -3,7 +3,8 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight on yank",
 	group = vim.api.nvim_create_augroup("skyline-yank", { clear = true }),
 	callback = function()
-		vim.hl.on_yank()
+		local highlight_yank = (vim.hl and (vim.hl.hl_op or vim.hl.on_yank)) or vim.highlight.on_yank
+		highlight_yank()
 	end,
 })
 
