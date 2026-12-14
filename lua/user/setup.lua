@@ -9,7 +9,14 @@ local function open_setup(opts)
 end
 
 function M.setup()
-	require("user.formatting").setup()
+	if vim.fn.exists(":SkylineFormatInfo") == 0 then
+		vim.api.nvim_create_user_command("SkylineFormatInfo", function()
+			pcall(vim.api.nvim_del_user_command, "SkylineFormatInfo")
+			local formatting = require("user.formatting")
+			formatting.setup()
+			vim.cmd("SkylineFormatInfo")
+		end, { desc = "Show active formatter resolution for the current buffer" })
+	end
 
 	vim.api.nvim_create_user_command("SkylineSetup", function()
 		open_setup()

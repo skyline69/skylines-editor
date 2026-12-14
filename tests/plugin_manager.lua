@@ -52,7 +52,22 @@ local native = manager.setup(specs)
 assert(native == "pack", "Nvim 0.12+ with vim.pack should use the native package manager")
 assert(added_specs ~= nil, "native setup should register plugins with vim.pack.add")
 assert(added_specs.opts.confirm == false, "native setup should not prompt during startup")
-assert(added_specs.opts.load == false, "native setup should defer loading to the compatibility layer")
+assert(
+	type(added_specs.opts.load) == "function",
+	"native setup should pass a no-op loader so vim.pack does not packadd lazy plugins onto rtp"
+)
+
+local status_by_name = {}
+for _, row in ipairs(manager.status()) do
+	status_by_name[row.name] = row.state
+end
+assert(status_by_name["telescope.nvim"] == "pending", "cmd-triggered plugin should stay pending at startup")
+assert(status_by_name["plenary.nvim"] == "pending", "dependency of a lazy plugin should not eagerly load at startup")
+assert(
+	status_by_name["telescope-fzf-native.nvim"] == "pending",
+	"nested dependency of a lazy plugin should not eagerly load at startup"
+)
+assert(status_by_name["lualine.nvim"] == "pending", "VeryLazy plugin should stay pending at startup")
 
 local by_name = {}
 for _, spec in ipairs(added_specs.specs) do

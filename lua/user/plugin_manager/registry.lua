@@ -124,7 +124,7 @@ function Registry.new()
 	}, Registry)
 end
 
-function Registry:add(spec)
+function Registry:add(spec, is_dep)
 	if not enabled(spec) then
 		return nil
 	end
@@ -133,17 +133,22 @@ function Registry:add(spec)
 	local name = normalized.name
 	local existing = self.by_name[name]
 	if existing then
+		local prev_deps = existing._dependencies or {}
+		local was_dep_only = existing._dependency_only == true
 		if has_detail(normalized) then
 			self.by_name[name] = vim.tbl_deep_extend("force", existing, normalized)
+			self.by_name[name]._dependencies = prev_deps
 		end
+		self.by_name[name]._dependency_only = was_dep_only and (is_dep == true)
 	else
+		normalized._dependency_only = is_dep == true
 		self.by_name[name] = normalized
 		self.order[#self.order + 1] = name
 	end
 
 	local target = self.by_name[name]
 	for _, dep in ipairs(as_list(normalized.dependencies)) do
-		local dep_name = self:add(dep)
+		local dep_name = self:add(dep, true)
 		if dep_name and not vim.tbl_contains(target._dependencies, dep_name) then
 			target._dependencies[#target._dependencies + 1] = dep_name
 		end

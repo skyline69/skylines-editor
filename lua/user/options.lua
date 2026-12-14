@@ -40,8 +40,18 @@ opt.showmode = false
 
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
+vim.g.loaded_2html_plugin = 1
+vim.g.loaded_tutor_mode_plugin = 1
+vim.g.loaded_node_provider = 0
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_ruby_provider = 0
+
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+local path_sep = vim.fn.has("win32") == 1 and ";" or ":"
+if not (vim.env.PATH or ""):find(mason_bin, 1, true) then
+	vim.env.PATH = mason_bin .. path_sep .. (vim.env.PATH or "")
+end
 
 vim.api.nvim_set_hl(0, "StatusLine", { fg = "#f2f4f8", bg = "#151b24" })
 vim.api.nvim_set_hl(0, "StatusLineNC", { fg = "#8a8f98", bg = "#151b24" })
-
-vim.lsp.log.set_level("ERROR")

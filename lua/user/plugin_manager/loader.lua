@@ -108,6 +108,10 @@ end
 
 local function event_spec(event)
 	if type(event) == "string" then
+		local name, pattern = event:match("^(%S+)%s+(.+)$")
+		if name then
+			return { event = name, pattern = pattern }
+		end
 		return { event = event }
 	end
 	if type(event) == "table" then
@@ -235,11 +239,13 @@ function M.create_lazy_loaders(state)
 		end
 	end
 
+	vim.g.skyline_very_lazy_done = false
 	vim.api.nvim_create_autocmd("VimEnter", {
 		group = group,
 		once = true,
 		callback = function()
 			vim.schedule(function()
+				vim.g.skyline_very_lazy_done = true
 				vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy", modeline = false })
 			end)
 		end,
@@ -250,7 +256,7 @@ function M.load_startup(state)
 	local startup = {}
 	for index, name in ipairs(state.registry:names()) do
 		local spec = state.registry:get(name)
-		if spec.lazy == false or not has_lazy_trigger(spec) then
+		if spec.lazy == false or (not spec._dependency_only and not has_lazy_trigger(spec)) then
 			startup[#startup + 1] = { name = name, index = index, priority = spec.priority or 0 }
 		end
 	end
@@ -283,7 +289,7 @@ function M.load(state, name)
 		state.loading[name] = true
 		for _, dep in ipairs(spec._dependencies or {}) do
 			local dep_spec = state.registry:get(dep)
-			if dep_spec and not has_lazy_trigger(dep_spec) then
+			if dep_spec then
 				M.load(state, dep)
 			end
 		end
@@ -294,6 +300,16 @@ function M.load(state, name)
 			report_error(state, name, "Failed to load %s: %s", name, err)
 			state.loading[name] = nil
 			return false
+		end
+
+		if vim.v.vim_did_enter == 1 then
+			local after_dir = vim.fn.stdpath("data") .. "/site/pack/core/opt/" .. name .. "/after/plugin"
+			if (vim.uv or vim.loop).fs_stat(after_dir) then
+				local after_paths = vim.fn.glob(after_dir .. "/**/*.{vim,lua}", false, true)
+				for _, after_path in ipairs(after_paths) do
+					pcall(vim.cmd.source, { after_path, magic = { file = false } })
+				end
+			end
 		end
 
 		configure(state, spec)

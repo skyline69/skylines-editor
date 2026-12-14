@@ -25,7 +25,13 @@ local items = {
 		label = "Todo comments",
 		description = "Highlight and search TODO/FIXME style comments.",
 		specs = {
-			{ "folke/todo-comments.nvim", event = "VimEnter", opts = {}, dependencies = "nvim-lua/plenary.nvim" },
+			{
+				"folke/todo-comments.nvim",
+				event = "VeryLazy",
+				cmd = { "TodoTelescope", "TodoTrouble", "TodoQuickFix", "TodoLocList" },
+				opts = {},
+				dependencies = "nvim-lua/plenary.nvim",
+			},
 		},
 	},
 	trouble = {
@@ -39,14 +45,14 @@ local items = {
 		label = "Spectre",
 		description = "Project-wide search and replace.",
 		specs = {
-			{ "nvim-pack/nvim-spectre", dependencies = "nvim-lua/plenary.nvim" },
+			{ "nvim-pack/nvim-spectre", cmd = "Spectre", lazy = true, dependencies = "nvim-lua/plenary.nvim" },
 		},
 	},
 	hex = {
 		label = "Hex viewer",
 		description = "Inspect binary buffers in hex.",
 		specs = {
-			{ "RaafatTurki/hex.nvim", config = true },
+			{ "RaafatTurki/hex.nvim", cmd = { "HexDump", "HexAssemble", "HexToggle" }, config = true },
 		},
 	},
 	crates = {
@@ -100,6 +106,16 @@ local items = {
 						},
 					},
 				},
+				config = function(_, opts)
+					local bufnr = vim.api.nvim_get_current_buf()
+					vim.schedule(function()
+						local colorizer = require("colorizer")
+						colorizer.setup(opts)
+						if vim.api.nvim_buf_is_valid(bufnr) then
+							colorizer.attach_to_buffer(bufnr)
+						end
+					end)
+				end,
 			},
 		},
 	},
@@ -110,7 +126,7 @@ local items = {
 		specs = {
 			{
 				"nvim-lualine/lualine.nvim",
-				lazy = false,
+				event = "VeryLazy",
 				priority = priorities.STATUSLINE,
 				dependencies = { "nvim-tree/nvim-web-devicons" },
 				opts = function()
@@ -130,7 +146,7 @@ local items = {
 		specs = {
 			{
 				"RRethy/vim-illuminate",
-				event = { "BufReadPost", "BufNewFile" },
+				event = "VeryLazy",
 				config = function()
 					require("illuminate").configure({
 						delay = 200,

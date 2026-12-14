@@ -3,8 +3,6 @@ local M = {}
 
 local registry_mod = require("user.plugin_manager.registry")
 local loader = require("user.plugin_manager.loader")
-local status = require("user.plugin_manager.status")
-local update = require("user.plugin_manager.update")
 
 ---@class SkylinePluginSpec
 ---@field [1] string Repo (e.g. "owner/repo") or full git URL.
@@ -77,7 +75,7 @@ function M.setup_pack(specs)
 	state.native_active = true
 	vim.g.skyline_plugin_manager = "pack"
 	loader.create_build_hooks(state)
-	vim.pack.add(state.registry:pack_specs(), { confirm = false, load = false })
+	vim.pack.add(state.registry:pack_specs(), { confirm = false, load = function() end })
 	loader.create_lazy_loaders(state)
 	loader.load_startup(state)
 	return "pack"
@@ -120,11 +118,24 @@ end
 
 ---@return SkylinePluginStatusRow[]
 function M.status()
-	return status.rows(state)
+	return require("user.plugin_manager.status").rows(state)
 end
 
-status.register_command(state)
-update.register_command(state)
+vim.api.nvim_create_user_command("SkylinePackStatus", function()
+	require("user.plugin_manager.status").open_buffer(state)
+end, {
+	desc = "Show Skyline plugin load status and errors",
+})
+
+vim.api.nvim_create_user_command("SkylinePackUpdate", function()
+	vim.notify("Updating plugins…", vim.log.levels.INFO, { title = "Skyline Pack" })
+	local update = require("user.plugin_manager.update")
+	update.update(state, function(results)
+		update.open_results(results)
+	end)
+end, {
+	desc = "Fetch and update all Skyline-managed plugins",
+})
 
 M._main_module = registry_mod.main_module
 

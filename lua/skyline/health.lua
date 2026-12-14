@@ -110,6 +110,10 @@ end
 
 local function check_mason()
 	start("mason tools")
+	local mgr_ok, mgr = pcall(require, "user.plugin_manager")
+	if mgr_ok and type(mgr.load) == "function" then
+		mgr.load("mason.nvim")
+	end
 	local registry_ok, registry = pcall(require, "mason-registry")
 	if not registry_ok then
 		warn("mason-registry not available")

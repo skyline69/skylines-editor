@@ -12,6 +12,8 @@ local bundles = {
 				{
 					"NMAC427/guess-indent.nvim",
 					main = "guess-indent",
+					event = { "BufReadPre", "BufNewFile" },
+					cmd = { "GuessIndent", "SkylineIndentInfo" },
 					opts = {
 						auto_cmd = false,
 						override_editorconfig = false,
@@ -67,7 +69,6 @@ local bundles = {
 						end
 						return true
 					end,
-					dependencies = "nvim-tree/nvim-web-devicons",
 					config = function()
 						require("user.alpha")
 					end,
@@ -99,6 +100,7 @@ local bundles = {
 						suppressed_dirs = { "~/", "~/Projects", "~/Downloads", "/" },
 						bypass_save_filetypes = { "alpha" },
 						close_filetypes_on_save = { "checkhealth" },
+						session_lens = { load_on_setup = false },
 					},
 				},
 			}
@@ -211,6 +213,8 @@ local bundles = {
 			return {
 				{
 					"nvim-treesitter/nvim-treesitter",
+					event = { "BufReadPre", "BufNewFile" },
+					cmd = { "TSUpdate", "TSInstall", "TSUninstall", "TSLog" },
 					build = ":TSUpdate",
 					opts = {
 						ensure_installed = {
@@ -254,15 +258,22 @@ local bundles = {
 			return {
 				{
 					"neovim/nvim-lspconfig",
-					dependencies = {
-						{ "mason-org/mason.nvim", opts = {} },
-						"mason-org/mason-lspconfig.nvim",
-						"WhoIsSethDaniel/mason-tool-installer.nvim",
-						"saghen/blink.cmp",
-					},
+					event = { "BufReadPre", "BufNewFile", "VeryLazy" },
+					cmd = { "LspInfo", "LspLog", "LspStart", "LspStop", "LspRestart" },
 					config = function()
 						require("user.lsp")
 					end,
+				},
+				{
+					"mason-org/mason.nvim",
+					cmd = { "Mason", "MasonInstall", "MasonUpdate", "MasonUninstall", "MasonUninstallAll", "MasonLog" },
+					opts = {},
+				},
+				{ "mason-org/mason-lspconfig.nvim", lazy = true },
+				{
+					"WhoIsSethDaniel/mason-tool-installer.nvim",
+					cmd = { "MasonToolsInstall", "MasonToolsUpdate", "MasonToolsClean" },
+					dependencies = { "mason-org/mason.nvim" },
 				},
 				{
 					"stevearc/conform.nvim",
@@ -316,7 +327,17 @@ local bundles = {
 				{
 					"elixir-tools/elixir-tools.nvim",
 					version = "*",
-					event = { "BufReadPre", "BufNewFile" },
+					cmd = "Elixir",
+					event = {
+						"BufReadPre *.ex",
+						"BufReadPre *.exs",
+						"BufReadPre *.heex",
+						"BufReadPre *.eex",
+						"BufNewFile *.ex",
+						"BufNewFile *.exs",
+						"BufNewFile *.heex",
+						"BufNewFile *.eex",
+					},
 					config = function()
 						local elixir = require("elixir")
 						local elixirls = require("elixir.elixirls")
