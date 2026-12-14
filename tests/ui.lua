@@ -9,7 +9,9 @@ package.path = table.concat({
 local ui = require("user.ui")
 
 local notify_opts = ui.notify_opts()
+assert(notify_opts.background_colour == "Normal", "notify should blend against Normal instead of darker NormalFloat")
 assert(notify_opts.render == "wrapped-compact", "notify should keep the compact render style")
+assert(notify_opts.stages == "slide", "notify should slide without opacity-blending artifacts")
 assert(notify_opts.top_down == true, "notify should stack from the top-right")
 assert(notify_opts.timeout == 2500, "notify should keep the current timeout")
 

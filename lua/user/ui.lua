@@ -2,9 +2,10 @@ local M = {}
 
 function M.notify_opts()
 	return {
+		background_colour = "Normal",
 		fps = 60,
 		render = "wrapped-compact",
-		stages = "fade_in_slide_out",
+		stages = "slide",
 		timeout = 2500,
 		top_down = true,
 	}
