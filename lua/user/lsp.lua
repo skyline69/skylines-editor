@@ -128,15 +128,21 @@ end
 
 local function setup_mason_tools()
 	if not package.loaded["mason-tool-installer"] and all_mason_packages_installed(mason_packages) then
+		vim.g.skyline_mason_tools_done = true
 		return
 	end
 	local ok_manager, manager = pcall(require, "user.plugin_manager")
 	if ok_manager and type(manager.is_native_active) == "function" and manager.is_native_active() then
 		manager.load("mason-tool-installer.nvim")
 	end
-	require("mason-tool-installer").setup({
+	local mti = require("mason-tool-installer")
+	mti.setup({
 		ensure_installed = mason_packages,
 	})
+	if vim.v.vim_did_enter == 1 and type(mti.run_on_start) == "function" then
+		pcall(vim.api.nvim_del_augroup_by_name, "mti_start")
+		mti.run_on_start()
+	end
 end
 
 if vim.g.skyline_very_lazy_done then
@@ -151,7 +157,10 @@ end
 
 vim.api.nvim_create_autocmd("User", {
 	pattern = "MasonToolsUpdateCompleted",
-	callback = enable_available_servers,
+	callback = function()
+		vim.g.skyline_mason_tools_done = true
+		enable_available_servers()
+	end,
 })
 
 enable_available_servers()

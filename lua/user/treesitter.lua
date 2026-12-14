@@ -48,9 +48,50 @@ local function missing_languages(languages, install_dir)
 	return missing
 end
 
+local warned_missing_cli = false
+
+function M.has_cli()
+	return vim.fn.executable("tree-sitter") == 1
+end
+
+local function lsp_bundle_active()
+	return vim.tbl_contains(vim.g.skyline_active_bundles or {}, "lsp")
+end
+
+local function notify_missing_cli(has_lsp)
+	if warned_missing_cli then
+		return
+	end
+	warned_missing_cli = true
+	local advice = has_lsp and "Run :MasonInstall tree-sitter-cli or install it via your system package manager."
+		or "Install tree-sitter CLI via your system package manager to build parsers."
+	vim.notify(("Treesitter parser install skipped: tree-sitter CLI not found. %s"):format(advice), vim.log.levels.WARN)
+end
+
 local function install_languages(treesitter, languages, install_dir)
 	local missing = missing_languages(languages, install_dir)
 	if #missing == 0 or type(treesitter.install) ~= "function" then
+		return
+	end
+
+	if not M.has_cli() then
+		local has_lsp = lsp_bundle_active()
+		if has_lsp and not vim.g.skyline_mason_tools_done then
+			vim.api.nvim_create_autocmd("User", {
+				group = vim.api.nvim_create_augroup("SkylineTreesitterMason", { clear = true }),
+				pattern = "MasonToolsUpdateCompleted",
+				once = true,
+				callback = function()
+					if M.has_cli() then
+						install_languages(treesitter, languages, install_dir)
+					else
+						notify_missing_cli(true)
+					end
+				end,
+			})
+			return
+		end
+		notify_missing_cli(has_lsp)
 		return
 	end
 
@@ -58,6 +99,40 @@ local function install_languages(treesitter, languages, install_dir)
 	if not ok then
 		vim.notify(("Treesitter parser install failed: %s"):format(err), vim.log.levels.WARN)
 	end
+end
+
+function M.update()
+	if not M.has_cli() then
+		return false
+	end
+
+	if vim.fn.exists(":TSUpdate") ~= 2 then
+		local ok_manager, manager = pcall(require, "user.plugin_manager")
+		if ok_manager and type(manager.is_native_active) == "function" and manager.is_native_active() then
+			manager.load("nvim-treesitter")
+		end
+	end
+
+	if vim.fn.exists(":TSUpdate") == 2 then
+		local ok, err = pcall(vim.cmd, "TSUpdate")
+		if not ok then
+			vim.notify(("Treesitter parser update failed: %s"):format(err), vim.log.levels.WARN)
+			return false
+		end
+		return true
+	end
+
+	local ok, treesitter = pcall(require, "nvim-treesitter")
+	if ok and type(treesitter.update) == "function" then
+		local update_ok, err = pcall(treesitter.update)
+		if not update_ok then
+			vim.notify(("Treesitter parser update failed: %s"):format(err), vim.log.levels.WARN)
+			return false
+		end
+		return true
+	end
+
+	return false
 end
 
 function M.setup(opts)

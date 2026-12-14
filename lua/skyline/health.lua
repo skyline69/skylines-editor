@@ -102,7 +102,7 @@ local function check_treesitter()
 			ok("tree-sitter CLI installed via mason at " .. mason_bin)
 		else
 			warn("tree-sitter CLI missing", {
-				"Run :MasonInstall tree-sitter or install via system package manager.",
+				"Run :MasonInstall tree-sitter-cli or install via system package manager.",
 			})
 		end
 	end

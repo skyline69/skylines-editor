@@ -233,7 +233,9 @@ local bundles = {
 					"nvim-treesitter/nvim-treesitter",
 					event = { "BufReadPre", "BufNewFile" },
 					cmd = { "TSUpdate", "TSInstall", "TSUninstall", "TSLog" },
-					build = ":TSUpdate",
+					build = function()
+						require("user.treesitter").update()
+					end,
 					opts = {
 						ensure_installed = {
 							"bash",
