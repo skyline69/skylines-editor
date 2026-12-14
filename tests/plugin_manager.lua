@@ -278,3 +278,22 @@ vim.cmd.packadd = original_packadd
 vim.pack = original_pack
 vim.fn.has = original_has
 pcall(vim.api.nvim_del_augroup_by_name, "SkylineFtReplayTest")
+
+-- Verify SkylinePackUpdate keeps lockfile entries for inactive plugins still installed on disk.
+local update_mod = require("user.plugin_manager.update")
+local fake_pack_dir = vim.fn.tempname()
+vim.fn.mkdir(fake_pack_dir .. "/inactive-on-disk.nvim", "p")
+local lock_data = {
+	["active.nvim"] = { rev = "aaa", src = "https://example.com/active.nvim.git" },
+	["inactive-on-disk.nvim"] = { rev = "bbb", src = "https://example.com/inactive-on-disk.nvim.git" },
+	["deleted-from-disk.nvim"] = { rev = "ccc", src = "https://example.com/deleted-from-disk.nvim.git" },
+}
+local pruned = update_mod._prune_lock(lock_data, { ["active.nvim"] = true }, fake_pack_dir)
+assert(pruned == true, "orphaned lock entries missing from disk should be pruned")
+assert(lock_data["active.nvim"] ~= nil, "active plugins should stay in lockfile")
+assert(
+	lock_data["inactive-on-disk.nvim"] ~= nil,
+	"inactive plugins still installed on disk should stay in lockfile so vim.pack does not flag them as corrupted"
+)
+assert(lock_data["deleted-from-disk.nvim"] == nil, "inactive plugins missing from disk should be removed from lockfile")
+vim.fn.delete(fake_pack_dir, "rf")

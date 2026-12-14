@@ -32,7 +32,7 @@ local function write_lock(plugins)
 		entries[#entries + 1] = ("    %s: {\n%s\n    }"):format(vim.json.encode(name), table.concat(fields, ",\n"))
 	end
 
-	local json = '{\n  "plugins": {\n' .. table.concat(entries, ",\n") .. "\n  }\n}\n"
+	local json = '{\n  "plugins": {\n' .. table.concat(entries, ",\n") .. "\n  }\n}"
 	vim.fn.writefile(vim.split(json, "\n", { plain = true }), lockfile)
 end
 
@@ -158,6 +158,18 @@ local function run_builds(state, updated_names)
 	end
 end
 
+local function prune_lock(lock, active_set, dir)
+	local uv = vim.uv or vim.loop
+	local dirty = false
+	for name in pairs(lock) do
+		if not active_set[name] and not uv.fs_stat(dir .. "/" .. name) then
+			lock[name] = nil
+			dirty = true
+		end
+	end
+	return dirty
+end
+
 local MAX_CONCURRENT = 16
 
 function M.update(state, callback)
@@ -194,11 +206,8 @@ function M.update(state, callback)
 				updated_names[#updated_names + 1] = name
 			end
 		end
-		for name in pairs(lock) do
-			if not active_set[name] then
-				lock[name] = nil
-				lock_dirty = true
-			end
+		if prune_lock(lock, active_set, pack_dir) then
+			lock_dirty = true
 		end
 		if lock_dirty then
 			write_lock(lock)
@@ -364,5 +373,7 @@ function M.register_command(state)
 		desc = "Fetch and update all Skyline-managed plugins",
 	})
 end
+
+M._prune_lock = prune_lock
 
 return M
