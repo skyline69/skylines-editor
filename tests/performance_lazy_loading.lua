@@ -32,8 +32,7 @@ local cokeline = assert(find_repo(specs, "willothy/nvim-cokeline"), "cokeline sp
 assert(cokeline.event == "VeryLazy", "cokeline should stay deferred to VeryLazy off initial file paint")
 
 local lspconfig = assert(find_repo(specs, "neovim/nvim-lspconfig"), "lspconfig spec should exist")
-assert(type(lspconfig.event) == "table", "lspconfig should lazy-load on buffer events")
-assert(not vim.tbl_contains(lspconfig.event, "VeryLazy"), "lspconfig should not load on VeryLazy without buffers")
+assert(lspconfig.event == "VeryLazy", "lspconfig should stay deferred to VeryLazy off initial file paint")
 
 local lint = assert(find_repo(specs, "mfussenegger/nvim-lint"), "nvim-lint spec should exist")
 assert(lint.ft ~= nil and lint.event == nil, "nvim-lint should lazy-load only for linted filetypes")
@@ -52,8 +51,7 @@ local tree = assert(find_repo(specs, "nvim-tree/nvim-tree.lua"), "nvim-tree spec
 assert(tree.cmd ~= nil, "nvim-tree should lazy-load on commands")
 
 local gitsigns = assert(find_repo(specs, "lewis6991/gitsigns.nvim"), "gitsigns spec should exist")
-assert(type(gitsigns.event) == "table", "gitsigns should lazy-load on buffer events")
-assert(vim.tbl_contains(gitsigns.event, "BufReadPre"), "gitsigns should load on BufReadPre")
+assert(gitsigns.event == "VeryLazy", "gitsigns should stay deferred to VeryLazy off initial file paint")
 
 local markdown =
 	assert(find_repo(specs, "MeanderingProgrammer/render-markdown.nvim"), "render-markdown spec should exist")

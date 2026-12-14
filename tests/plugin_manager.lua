@@ -216,6 +216,64 @@ assert(cmd_invocations[2] == "foo,bar", "cmd-lazy command should forward fargs o
 pcall(vim.api.nvim_del_user_command, "SkylineCmdNoArg")
 pcall(vim.api.nvim_del_user_command, "SkylineCmdWithArgs")
 
+-- Verify interactive sessions with all plugins present defer vim.pack.add and stagger VeryLazy by priority.
+local original_list_uis = vim.api.nvim_list_uis
+local original_stdpath = vim.fn.stdpath
+local fake_data = vim.fn.tempname()
+vim.fn.mkdir(fake_data .. "/site/pack/core/opt/prio-low.nvim", "p")
+vim.fn.mkdir(fake_data .. "/site/pack/core/opt/prio-high.nvim", "p")
+
+local deferred_pack_calls = 0
+local load_order = {}
+vim.pack = {
+	add = function()
+		deferred_pack_calls = deferred_pack_calls + 1
+	end,
+}
+vim.api.nvim_list_uis = function()
+	return { { width = 120, height = 40 } }
+end
+vim.fn.stdpath = function(what)
+	if what == "data" then
+		return fake_data
+	end
+	return original_stdpath(what)
+end
+
+manager.setup({
+	{
+		"example/prio-low.nvim",
+		event = "VeryLazy",
+		priority = 10,
+		config = function()
+			load_order[#load_order + 1] = "low"
+		end,
+	},
+	{
+		"example/prio-high.nvim",
+		event = "VeryLazy",
+		priority = 900,
+		config = function()
+			load_order[#load_order + 1] = "high"
+		end,
+	},
+})
+
+assert(deferred_pack_calls == 0, "interactive startup should defer vim.pack.add when all plugins exist on disk")
+vim.api.nvim_exec_autocmds("VimEnter", { modeline = false })
+vim.wait(300, function()
+	return deferred_pack_calls == 1 and #load_order == 2
+end, 5)
+assert(deferred_pack_calls == 1, "deferred vim.pack.add should run after VeryLazy queue completes")
+assert(
+	load_order[1] == "high" and load_order[2] == "low",
+	"staggered VeryLazy queue should load higher-priority plugins first"
+)
+
+vim.api.nvim_list_uis = original_list_uis
+vim.fn.stdpath = original_stdpath
+vim.fn.delete(fake_data, "rf")
+
 vim.cmd.packadd = original_packadd
 vim.pack = original_pack
 vim.fn.has = original_has

@@ -3,6 +3,14 @@ local languages = require("user.languages")
 local qol = require("user.qol")
 local priorities = require("user.priorities")
 
+local function should_eager_load_session()
+	local argc = vim.fn.argc()
+	if argc == 0 then
+		return true
+	end
+	return argc == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1
+end
+
 local bundles = {
 	core = {
 		label = "Core editing",
@@ -85,7 +93,8 @@ local bundles = {
 				},
 				{
 					"rmagatti/auto-session",
-					lazy = false,
+					lazy = not should_eager_load_session(),
+					cmd = { "AutoSession" },
 					opts = {
 						auto_save = true,
 						auto_restore = true,
@@ -125,12 +134,21 @@ local bundles = {
 						{ "nvim-tree/nvim-web-devicons", enabled = vim.g.have_nerd_font },
 					},
 					config = function()
+						local find_command
+						if vim.fn.executable("fd") == 1 then
+							find_command =
+								{ "fd", "--type", "f", "--color", "never", "--hidden", "--follow", "--exclude", ".git" }
+						elseif vim.fn.executable("rg") == 1 then
+							find_command =
+								{ "rg", "--files", "--color", "never", "--hidden", "--follow", "--glob", "!.git/*" }
+						end
 						require("telescope").setup({
 							defaults = {
-								file_ignore_patterns = {},
+								file_ignore_patterns = { "^%.git/" },
 							},
 							pickers = {
 								find_files = {
+									find_command = find_command,
 									hidden = true,
 									no_ignore = false,
 									follow = true,
@@ -173,7 +191,7 @@ local bundles = {
 			return {
 				{
 					"lewis6991/gitsigns.nvim",
-					event = { "BufReadPre", "BufNewFile" },
+					event = "VeryLazy",
 					opts = {
 						update_debounce = 150,
 						max_file_length = 20000,
@@ -258,7 +276,7 @@ local bundles = {
 			return {
 				{
 					"neovim/nvim-lspconfig",
-					event = { "BufReadPre", "BufNewFile" },
+					event = "VeryLazy",
 					cmd = { "LspInfo", "LspLog", "LspStart", "LspStop", "LspRestart" },
 					config = function()
 						require("user.lsp")

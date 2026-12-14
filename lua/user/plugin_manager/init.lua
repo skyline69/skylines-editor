@@ -31,6 +31,7 @@ local loader = require("user.plugin_manager.loader")
 local state = {
 	registry = registry_mod.Registry.new(),
 	native_active = false,
+	pack_registered = false,
 	loaded = {},
 	loading = {},
 	errors = {},
@@ -38,9 +39,29 @@ local state = {
 
 local function reset_state()
 	state.registry = registry_mod.Registry.new()
+	state.pack_registered = false
 	state.loaded = {}
 	state.loading = {}
 	state.errors = {}
+end
+
+local function all_plugins_installed(registry)
+	local uv = vim.uv or vim.loop
+	local opt_dir = vim.fn.stdpath("data") .. "/site/pack/core/opt/"
+	for _, name in ipairs(registry:names()) do
+		if not uv.fs_stat(opt_dir .. name) then
+			return false
+		end
+	end
+	return true
+end
+
+local function ensure_pack_registered()
+	if state.pack_registered then
+		return
+	end
+	state.pack_registered = true
+	vim.pack.add(state.registry:pack_specs(), { confirm = false, load = function() end })
 end
 
 ---Whether Neovim provides a usable native vim.pack API (Nvim 0.12+).
@@ -75,8 +96,13 @@ function M.setup_pack(specs)
 	state.native_active = true
 	vim.g.skyline_plugin_manager = "pack"
 	loader.create_build_hooks(state)
-	vim.pack.add(state.registry:pack_specs(), { confirm = false, load = function() end })
-	loader.create_lazy_loaders(state)
+	local can_defer_pack = #vim.api.nvim_list_uis() > 0 and all_plugins_installed(state.registry)
+	if not can_defer_pack then
+		ensure_pack_registered()
+	end
+	loader.create_lazy_loaders(state, {
+		on_very_lazy_done = can_defer_pack and ensure_pack_registered or nil,
+	})
 	loader.load_startup(state)
 	return "pack"
 end
@@ -128,6 +154,7 @@ end, {
 })
 
 vim.api.nvim_create_user_command("SkylinePackUpdate", function()
+	ensure_pack_registered()
 	vim.notify("Updating plugins…", vim.log.levels.INFO, { title = "Skyline Pack" })
 	local update = require("user.plugin_manager.update")
 	update.update(state, function(results)

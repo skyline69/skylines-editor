@@ -273,12 +273,47 @@ local function replay_new_filetype_autocmds(before_ids, before_groups, bufnr, ma
 	end)
 end
 
-function M.create_lazy_loaders(state)
+local function schedule_queue(names, index, state, on_done)
+	if index > #names then
+		if on_done then
+			on_done()
+		end
+		return
+	end
+	vim.schedule(function()
+		local name = names[index]
+		if not state.loaded[name] then
+			M.load(state, name)
+		end
+		schedule_queue(names, index + 1, state, on_done)
+	end)
+end
+
+function M.create_lazy_loaders(state, opts)
+	opts = opts or {}
 	local group = vim.api.nvim_create_augroup("SkylinePackLazyLoad", { clear = true })
-	for _, name in ipairs(state.registry:names()) do
+	local very_lazy = {}
+	local very_lazy_seen = {}
+	local insert_preload = {}
+	local insert_seen = {}
+	local interactive = #vim.api.nvim_list_uis() > 0
+
+	for index, name in ipairs(state.registry:names()) do
 		local spec = state.registry:get(name)
 		for _, event in ipairs(as_list(spec.event)) do
-			create_event_loader(state, group, spec, event)
+			local trigger = event_spec(event)
+			if interactive and trigger.event == "VeryLazy" then
+				if not very_lazy_seen[name] then
+					very_lazy_seen[name] = true
+					very_lazy[#very_lazy + 1] = { name = name, index = index, priority = spec.priority or 0 }
+				end
+			else
+				create_event_loader(state, group, spec, event)
+				if interactive and trigger.event == "InsertEnter" and not insert_seen[name] then
+					insert_seen[name] = true
+					insert_preload[#insert_preload + 1] = name
+				end
+			end
 		end
 		for _, command in ipairs(as_list(spec.cmd)) do
 			create_cmd_loader(state, spec, command)
@@ -304,14 +339,44 @@ function M.create_lazy_loaders(state)
 		end
 	end
 
+	table.sort(very_lazy, function(a, b)
+		if a.priority == b.priority then
+			return a.index < b.index
+		end
+		return a.priority > b.priority
+	end)
+	local very_lazy_names = {}
+	for i = 1, #very_lazy do
+		very_lazy_names[i] = very_lazy[i].name
+	end
+
 	vim.g.skyline_very_lazy_done = false
 	vim.api.nvim_create_autocmd("VimEnter", {
 		group = group,
 		once = true,
 		callback = function()
-			vim.schedule(function()
+			if not interactive then
+				vim.schedule(function()
+					vim.g.skyline_very_lazy_done = true
+					vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy", modeline = false })
+					if opts.on_very_lazy_done then
+						opts.on_very_lazy_done()
+					end
+				end)
+				return
+			end
+
+			schedule_queue(very_lazy_names, 1, state, function()
 				vim.g.skyline_very_lazy_done = true
 				vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy", modeline = false })
+				if opts.on_very_lazy_done then
+					vim.schedule(opts.on_very_lazy_done)
+				end
+				if #insert_preload > 0 then
+					vim.defer_fn(function()
+						schedule_queue(insert_preload, 1, state)
+					end, 150)
+				end
 			end)
 		end,
 	})

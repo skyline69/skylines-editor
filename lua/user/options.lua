@@ -28,6 +28,7 @@ opt.softtabstop = -1
 opt.smartcase = true
 opt.splitbelow = true
 opt.splitright = true
+opt.shada = "!,'50,<50,s10,h"
 opt.sessionoptions = "blank,buffers,curdir,folds,help,tabpages,winsize,winpos,terminal,localoptions"
 opt.tabstop = 4
 opt.termguicolors = true
