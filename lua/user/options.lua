@@ -10,6 +10,29 @@ vim.g.maplocalleader = ","
 vim.g.have_nerd_font = true
 local opt = vim.opt
 
+if
+	vim.g.clipboard == nil
+	and ((vim.env.SSH_TTY or "") ~= "" or (vim.env.SSH_CONNECTION or "") ~= "" or (vim.env.SSH_CLIENT or "") ~= "")
+then
+	local ok, osc52 = pcall(require, "vim.ui.clipboard.osc52")
+	if ok then
+		local function paste()
+			return { vim.fn.getreg("", 1, true), vim.fn.getregtype("") }
+		end
+		vim.g.clipboard = {
+			name = "OSC 52",
+			copy = {
+				["+"] = osc52.copy("+"),
+				["*"] = osc52.copy("*"),
+			},
+			paste = {
+				["+"] = paste,
+				["*"] = paste,
+			},
+		}
+	end
+end
+
 opt.breakindent = true
 opt.clipboard = "unnamedplus"
 opt.cursorline = false
