@@ -175,7 +175,7 @@ local function render(state)
 			"Use the sidebar pages to review feature bundles, language support, and the exact tooling that will be enabled.",
 			"",
 			"Save writes your profile to disk.",
-			"Plugin changes apply on restart; new plugins or tools may need :Lazy sync and Mason installation afterward.",
+			"Plugin changes apply on restart; new plugins or tools may need :SkylinePackUpdate (or :Lazy sync) and Mason installation afterward.",
 		},
 		features = {},
 		languages = {},

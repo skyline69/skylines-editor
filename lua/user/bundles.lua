@@ -223,8 +223,10 @@ local bundles = {
 							"markdown",
 							"markdown_inline",
 							"query",
+							"regex",
 							"vim",
 							"vimdoc",
+							"yaml",
 						},
 						auto_install = true,
 						highlight = { enable = true, additional_vim_regex_highlighting = { "ruby" } },
@@ -238,7 +240,9 @@ local bundles = {
 					"MeanderingProgrammer/render-markdown.nvim",
 					ft = { "markdown" },
 					dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-tree/nvim-web-devicons" },
-					opts = {},
+					opts = {
+						latex = { enabled = false },
+					},
 				},
 			}
 		end,

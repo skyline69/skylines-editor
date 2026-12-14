@@ -34,16 +34,7 @@ local servers = {
 	qmlls = {},
 	html = {},
 	csharp_ls = {},
-	yamlls = {
-		cmd = { "yaml-language-server", "--stdio" },
-		filetypes = { "yaml", "yaml.docker-compose", "yaml.gitlab", "yaml.helm-values" },
-		-- Use root markers with the native API instead of a root_dir() function
-		root_markers = { ".git" },
-		single_file_support = true,
-		settings = {
-			redhat = { telemetry = { enabled = false } },
-		},
-	},
+	yamlls = {},
 }
 
 for _, name in ipairs(selected.servers) do
@@ -52,22 +43,6 @@ for _, name in ipairs(selected.servers) do
 		vim.lsp.config[name] = cfg
 	end
 end
-
-vim.api.nvim_create_autocmd("LspAttach", {
-	group = vim.api.nvim_create_augroup("SkylineBlinkCaps", { clear = true }),
-	callback = function(args)
-		local ok, blink = pcall(require, "blink.cmp")
-		if not ok or type(blink.get_lsp_capabilities) ~= "function" then
-			return
-		end
-		local client = vim.lsp.get_client_by_id(args.data and args.data.client_id)
-		if not client then
-			return
-		end
-		client.server_capabilities =
-			vim.tbl_deep_extend("force", client.server_capabilities or {}, blink.get_lsp_capabilities())
-	end,
-})
 
 local mason_packages = vim.deepcopy(selected.mason_packages)
 if vim.tbl_contains(vim.g.skyline_active_bundles or {}, "syntax") then

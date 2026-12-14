@@ -1,3 +1,5 @@
+local loader = require("user.plugin_manager.loader")
+
 local M = {}
 
 local pack_dir = vim.fn.stdpath("data") .. "/site/pack/core/opt"
@@ -22,10 +24,10 @@ local function write_lock(plugins)
 	local entries = {}
 	for _, name in ipairs(sorted) do
 		local p = plugins[name]
-		local fields = { ('    "rev": %s'):format(vim.json.encode(p.rev)) }
-		fields[#fields + 1] = ('    "src": %s'):format(vim.json.encode(p.src))
+		local fields = { ('      "rev": %s'):format(vim.json.encode(p.rev)) }
+		fields[#fields + 1] = ('      "src": %s'):format(vim.json.encode(p.src))
 		if p.version then
-			fields[#fields + 1] = ('    "version": %s'):format(vim.json.encode(p.version))
+			fields[#fields + 1] = ('      "version": %s'):format(vim.json.encode(p.version))
 		end
 		entries[#entries + 1] = ("    %s: {\n%s\n    }"):format(vim.json.encode(name), table.concat(fields, ",\n"))
 	end
@@ -55,7 +57,7 @@ local function update_branch(dir, done)
 				return done({ error = "rev-parse failed" })
 			end
 			if old_rev == new_rev then
-				return done({})
+				return done({ rev = old_rev })
 			end
 			git_async(dir, { "merge", "--ff-only", new_rev }, function(_, mc)
 				if mc ~= 0 then
@@ -83,11 +85,11 @@ local function update_versioned(dir, version, done)
 				end
 				git_async(dir, { "tag", "--list", "--sort=-v:refname" }, function(tags_raw, tc)
 					if tc ~= 0 or tags_raw == "" then
-						return done({})
+						return done({ rev = old_rev })
 					end
 					local range_ok, range = pcall(vim.version.range, version)
 					if not (range_ok and range) then
-						return done({})
+						return done({ rev = old_rev })
 					end
 					local match_tag
 					for tag in tags_raw:gmatch("[^\n]+") do
@@ -98,7 +100,7 @@ local function update_versioned(dir, version, done)
 						end
 					end
 					if not match_tag then
-						return done({})
+						return done({ rev = old_rev })
 					end
 					git_async(dir, { "checkout", "--quiet", match_tag }, function(_, cc)
 						if cc ~= 0 then
@@ -111,7 +113,7 @@ local function update_versioned(dir, version, done)
 							if new_rev ~= old_rev then
 								done({ updated = { old = old_rev, new = new_rev, tag = match_tag } })
 							else
-								done({})
+								done({ rev = old_rev })
 							end
 						end)
 					end)
@@ -143,7 +145,10 @@ local function run_builds(state, updated_names)
 			local build = spec.build
 			if type(build) == "function" then
 				pcall(build, spec)
-			elseif type(build) == "string" and build:sub(1, 1) ~= ":" then
+			elseif type(build) == "string" and build:sub(1, 1) == ":" then
+				loader.load(state, name)
+				pcall(vim.cmd, build:sub(2))
+			elseif type(build) == "string" then
 				local args = vim.split(build, "%s+", { trimempty = true })
 				if #args > 0 then
 					vim.system(args, { cwd = pack_dir .. "/" .. name }):wait()
@@ -160,6 +165,16 @@ function M.update(state, callback)
 	local names = state.registry:names()
 	local total = #names
 	local results = {}
+	local active_set = {}
+	local pack_by_name = {}
+	local lock_dirty = false
+
+	for _, name in ipairs(names) do
+		active_set[name] = true
+	end
+	for _, entry in ipairs(state.registry:pack_specs()) do
+		pack_by_name[entry.name] = entry
+	end
 
 	if total == 0 then
 		if callback then
@@ -179,8 +194,16 @@ function M.update(state, callback)
 				updated_names[#updated_names + 1] = name
 			end
 		end
-		if #updated_names > 0 then
+		for name in pairs(lock) do
+			if not active_set[name] then
+				lock[name] = nil
+				lock_dirty = true
+			end
+		end
+		if lock_dirty then
 			write_lock(lock)
+		end
+		if #updated_names > 0 then
 			run_builds(state, updated_names)
 		end
 		if callback then
@@ -191,8 +214,23 @@ function M.update(state, callback)
 	local pump
 	local function on_done(name, result)
 		results[name] = result
-		if result.updated and lock[name] then
-			lock[name].rev = result.updated.new
+		local current_rev = result.updated and result.updated.new or result.rev
+		if current_rev then
+			local entry = lock[name]
+			if entry then
+				if entry.rev ~= current_rev then
+					entry.rev = current_rev
+					lock_dirty = true
+				end
+			elseif pack_by_name[name] then
+				local p = pack_by_name[name]
+				lock[name] = {
+					rev = current_rev,
+					src = p.src,
+					version = p.version and tostring(p.version) or nil,
+				}
+				lock_dirty = true
+			end
 		end
 		running = running - 1
 		completed = completed + 1
@@ -266,9 +304,9 @@ function M.open_results(results)
 	vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 
 	for _, hl in ipairs(highlights) do
-		vim.api.nvim_buf_add_highlight(buf, ns, hl[2], hl[1], 0, -1)
+		vim.hl.range(buf, ns, hl[2], { hl[1], 0 }, { hl[1], -1 })
 	end
-	vim.api.nvim_buf_add_highlight(buf, ns, "Title", 0, 0, -1)
+	vim.hl.range(buf, ns, "Title", { 0, 0 }, { 0, -1 })
 
 	vim.bo[buf].buftype = "nofile"
 	vim.bo[buf].bufhidden = "wipe"
