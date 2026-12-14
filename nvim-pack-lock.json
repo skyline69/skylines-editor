@@ -31,7 +31,7 @@
       "version": ">=0.0.0"
     },
     "gitsigns.nvim": {
-      "rev": "18afa45c4ca6dc8aaf6dacaca7559fc5c290cb48",
+      "rev": "27dbb8d4b0bd24d472f3489e59cc8c09437986da",
       "src": "https://github.com/lewis6991/gitsigns.nvim.git"
     },
     "guess-indent.nvim": {
@@ -59,7 +59,7 @@
       "src": "https://github.com/mason-org/mason.nvim.git"
     },
     "mini.nvim": {
-      "rev": "074335cd1d1877d67b4458c3b6a149bb606bfe75",
+      "rev": "98aa0d6f01bc3f25f6849fbfccbf5c9644803ce3",
       "src": "https://github.com/echasnovski/mini.nvim.git"
     },
     "nightfox.nvim": {
@@ -91,7 +91,7 @@
       "src": "https://github.com/mfussenegger/nvim-lint.git"
     },
     "nvim-lspconfig": {
-      "rev": "6b6f65de414c5e5962ce4f68e2a73bb4affcf334",
+      "rev": "be6090fa2c89e96c41a57daa7831e4061550ed2c",
       "src": "https://github.com/neovim/nvim-lspconfig.git"
     },
     "nvim-notify": {
@@ -161,3 +161,4 @@
     }
   }
 }
+
