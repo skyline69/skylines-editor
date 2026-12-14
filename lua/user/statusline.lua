@@ -5,6 +5,27 @@ local project = require("user.project")
 local statusline_colors = require("user.statusline_colors")
 
 local resolve_colors = statusline_colors.resolve
+local formatting_mod = nil
+local lsp_status_cache = {}
+local lsp_cache_group = vim.api.nvim_create_augroup("SkylineStatuslineLspCache", { clear = true })
+
+vim.api.nvim_create_autocmd({ "LspAttach", "FileType", "BufWipeout" }, {
+	group = lsp_cache_group,
+	callback = function(ev)
+		lsp_status_cache[ev.buf] = nil
+	end,
+})
+
+vim.api.nvim_create_autocmd("LspDetach", {
+	group = lsp_cache_group,
+	callback = function(ev)
+		lsp_status_cache[ev.buf] = nil
+		local bufnr = ev.buf
+		vim.schedule(function()
+			lsp_status_cache[bufnr] = nil
+		end)
+	end,
+})
 
 ---@class SkylineStatuslineOpts
 ---@field options table
@@ -62,29 +83,33 @@ end
 function M.file_context()
 	local bufnr = current_buf()
 	local path = M.file_path(bufnr)
-	local marks = {}
+	local bo = vim.bo[bufnr]
+	local mod = bo.modified
+	local ro = bo.readonly
 
-	if vim.bo[bufnr].modified then
-		table.insert(marks, "+")
-	end
-	if vim.bo[bufnr].readonly then
-		table.insert(marks, "ro")
-	end
-
-	if #marks == 0 then
+	if not mod and not ro then
 		return path
 	end
+	if mod and ro then
+		return path .. " [+,ro]"
+	end
 
-	return ("%s [%s]"):format(path, table.concat(marks, ","))
+	return path .. (mod and " [+]" or " [ro]")
 end
 
 function M.package_status()
-	if vim.bo.filetype ~= "json" or vim.fn.expand("%:t") ~= "package.json" then
+	local bufnr = current_buf()
+	if vim.bo[bufnr].filetype ~= "json" then
 		return ""
 	end
 
-	local ok, package_info = pcall(require, "package-info")
-	if not ok or type(package_info.get_status) ~= "function" then
+	local name = vim.api.nvim_buf_get_name(bufnr)
+	if name ~= "package.json" and name:sub(-13) ~= "/package.json" then
+		return ""
+	end
+
+	local package_info = package.loaded["package-info"]
+	if type(package_info) ~= "table" or type(package_info.get_status) ~= "function" then
 		return ""
 	end
 
@@ -97,12 +122,15 @@ function M.package_status()
 end
 
 function M.formatter_status()
-	local ok, formatting = pcall(require, "user.formatting")
-	if not ok then
-		return ""
+	if not formatting_mod then
+		local ok, mod = pcall(require, "user.formatting")
+		if not ok then
+			return ""
+		end
+		formatting_mod = mod
 	end
 
-	local resolved = formatting.resolve(current_buf())
+	local resolved = formatting_mod.resolve(current_buf())
 	if not resolved then
 		return ""
 	end
@@ -119,21 +147,31 @@ end
 
 function M.lsp_status()
 	local bufnr = current_buf()
-	if vim.bo[bufnr].buftype ~= "" or vim.bo[bufnr].filetype == "" then
+	local cached = lsp_status_cache[bufnr]
+	if cached ~= nil then
+		return cached
+	end
+
+	local bo = vim.bo[bufnr]
+	if bo.buftype ~= "" or bo.filetype == "" then
+		lsp_status_cache[bufnr] = ""
 		return ""
 	end
 
 	local clients = vim.lsp.get_clients({ bufnr = bufnr })
 	if #clients == 0 then
+		lsp_status_cache[bufnr] = "lsp:…"
 		return "lsp:…"
 	end
 
 	local names = {}
-	for _, client in ipairs(clients) do
-		table.insert(names, client.name)
+	for i = 1, #clients do
+		names[i] = clients[i].name
 	end
 
-	return "lsp:" .. table.concat(names, ",")
+	local result = "lsp:" .. table.concat(names, ",")
+	lsp_status_cache[bufnr] = result
+	return result
 end
 
 function M.lsp_activity_status()
@@ -170,6 +208,17 @@ local function build_theme(c)
 	}
 end
 
+local function gitsigns_diff_source()
+	local gs = vim.b.gitsigns_status_dict
+	if gs then
+		return {
+			added = gs.added,
+			modified = gs.changed,
+			removed = gs.removed,
+		}
+	end
+end
+
 local function lualine_options(c)
 	return {
 		theme = build_theme(c),
@@ -181,10 +230,30 @@ local function lualine_options(c)
 			winbar = { "alpha", "NvimTree" },
 		},
 		always_divide_middle = true,
+		refresh = {
+			statusline = 1000,
+			tabline = 1000,
+			winbar = 1000,
+			refresh_time = 50,
+		},
 	}
 end
 
 local function active_sections(c)
+	local diff_component = {
+		"diff",
+		colored = true,
+		diff_color = {
+			added = { fg = c.green },
+			modified = { fg = c.yellow },
+			removed = { fg = c.red },
+		},
+		symbols = { added = "+", modified = "~", removed = "-" },
+	}
+	if vim.tbl_contains(vim.g.skyline_active_bundles or {}, "git") then
+		diff_component.source = gitsigns_diff_source
+	end
+
 	return {
 		lualine_a = {
 			{ M.mode_label, padding = 0 },
@@ -192,16 +261,7 @@ local function active_sections(c)
 		lualine_b = {
 			{ M.project_root, icon = "󰉋", color = { fg = c.blue, bg = c.panel_alt, gui = "bold" } },
 			{ "branch", icon = "󰘬", color = { fg = c.purple, bg = c.panel_alt } },
-			{
-				"diff",
-				colored = true,
-				diff_color = {
-					added = { fg = c.green },
-					modified = { fg = c.yellow },
-					removed = { fg = c.red },
-				},
-				symbols = { added = "+", modified = "~", removed = "-" },
-			},
+			diff_component,
 		},
 		lualine_c = {
 			{ M.file_context, color = { fg = c.fg, bg = c.panel } },

@@ -11,6 +11,7 @@ local statusline = require("user.statusline")
 local opts = statusline.opts()
 
 assert(opts.options.globalstatus == true, "lualine should use a global statusline")
+assert(opts.options.refresh and opts.options.refresh.refresh_time >= 50, "lualine should throttle redraw frequency")
 assert(opts.options.section_separators.left == "", "lualine should keep a flat section style")
 assert(opts.options.section_separators.right == "", "lualine should keep a flat section style")
 assert(vim.tbl_contains(opts.options.disabled_filetypes.statusline, "alpha"), "alpha should not render lualine")
@@ -52,3 +53,23 @@ end
 
 assert(has_activity_component, "lualine_x should include the transient LSP activity component")
 assert(has_client_component, "lualine_x should include the stable LSP client component")
+
+local prev_bundles = vim.g.skyline_active_bundles
+vim.g.skyline_active_bundles = { "core", "git" }
+local git_opts = statusline.opts()
+local diff_source
+for _, component in ipairs(git_opts.sections.lualine_b) do
+	if type(component) == "table" and component[1] == "diff" then
+		diff_source = component.source
+		break
+	end
+end
+assert(type(diff_source) == "function", "lualine diff should read gitsigns buffer state when git bundle is active")
+vim.b.gitsigns_status_dict = { added = 3, changed = 2, removed = 1 }
+local diff_counts = diff_source()
+assert(
+	diff_counts and diff_counts.added == 3 and diff_counts.modified == 2 and diff_counts.removed == 1,
+	"gitsigns diff source should map added/changed/removed counts"
+)
+vim.b.gitsigns_status_dict = nil
+vim.g.skyline_active_bundles = prev_bundles

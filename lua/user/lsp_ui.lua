@@ -3,8 +3,8 @@ local M = {}
 local completed_progress = {}
 
 local function progress_module()
-	local ok, progress = pcall(require, "noice.lsp.progress")
-	if not ok or type(progress._progress) ~= "table" then
+	local progress = package.loaded["noice.lsp.progress"]
+	if type(progress) ~= "table" or type(progress._progress) ~= "table" then
 		return nil
 	end
 
@@ -51,9 +51,14 @@ function M.activity_status()
 		return ""
 	end
 
-	sync_completion_notifications(progress._progress)
+	local items = progress._progress
+	if next(items) == nil and next(completed_progress) == nil then
+		return ""
+	end
 
-	for _, message in pairs(progress._progress) do
+	sync_completion_notifications(items)
+
+	for _, message in pairs(items) do
 		local state = message and message.opts and message.opts.progress
 		if type(state) == "table" and state.kind ~= "end" then
 			return "lsp..."

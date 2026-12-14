@@ -76,7 +76,12 @@ local function normalize_spec(spec)
 	assert(repo, ("plugin spec %s is missing a repo (first array element or src)"):format(describe_spec(spec)))
 	assert(name, ("plugin spec %s could not derive a name; pass spec.name explicitly"):format(describe_spec(spec)))
 
-	local normalized = type(spec) == "table" and vim.deepcopy(spec) or { spec }
+	local normalized = {}
+	if type(spec) == "table" then
+		for k, v in pairs(spec) do
+			normalized[k] = v
+		end
+	end
 	normalized[1] = repo
 	normalized.name = name
 	normalized._dependencies = {}

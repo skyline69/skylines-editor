@@ -175,6 +175,8 @@ local bundles = {
 					"lewis6991/gitsigns.nvim",
 					event = { "BufReadPre", "BufNewFile" },
 					opts = {
+						update_debounce = 150,
+						max_file_length = 20000,
 						signs = {
 							add = { text = "+" },
 							change = { text = "~" },
@@ -256,7 +258,7 @@ local bundles = {
 			return {
 				{
 					"neovim/nvim-lspconfig",
-					event = { "BufReadPre", "BufNewFile", "VeryLazy" },
+					event = { "BufReadPre", "BufNewFile" },
 					cmd = { "LspInfo", "LspLog", "LspStart", "LspStop", "LspRestart" },
 					config = function()
 						require("user.lsp")
@@ -283,7 +285,8 @@ local bundles = {
 				},
 				{
 					"mfussenegger/nvim-lint",
-					event = { "BufReadPre", "BufNewFile" },
+					ft = { "go" },
+					cmd = { "SkylineLintInfo" },
 					config = function()
 						require("user.linting").setup()
 					end,
@@ -293,9 +296,12 @@ local bundles = {
 					event = "InsertEnter",
 					version = "1.*",
 					opts = {
+						enabled = function()
+							return not vim.b.skyline_large_file
+						end,
 						keymap = { preset = "super-tab" },
 						appearance = { nerd_font_variant = "mono" },
-						completion = { documentation = { auto_show = true, auto_show_delay_ms = 500 } },
+						completion = { documentation = { auto_show = true, auto_show_delay_ms = 150 } },
 						sources = { default = { "lsp", "path", "snippets" } },
 						snippets = { preset = "default" },
 						fuzzy = { implementation = "prefer_rust" },

@@ -94,6 +94,10 @@ function M.setup()
 				M.lint()
 			end,
 		})
+		local current_ft = vim.bo[vim.api.nvim_get_current_buf()].filetype
+		if linters_by_ft[current_ft] then
+			vim.schedule(M.lint)
+		end
 	end
 
 	if vim.fn.exists(":SkylineLintInfo") == 0 then

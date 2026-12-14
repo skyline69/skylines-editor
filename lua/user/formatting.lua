@@ -1,12 +1,14 @@
 local M = {}
 
 local uv = vim.uv or vim.loop
+local cached_cwd = uv.cwd()
 local resolve_cache = {}
 local cache_group = vim.api.nvim_create_augroup("SkylineFormatCache", { clear = true })
 
 vim.api.nvim_create_autocmd({ "DirChanged", "FocusGained" }, {
 	group = cache_group,
 	callback = function()
+		cached_cwd = uv.cwd()
 		resolve_cache = {}
 	end,
 })
@@ -19,6 +21,7 @@ vim.api.nvim_create_autocmd({ "BufWritePost", "BufFilePost", "FileType", "BufWip
 })
 
 function M.clear_cache(bufnr)
+	cached_cwd = uv.cwd()
 	if bufnr then
 		resolve_cache[bufnr] = nil
 	else
@@ -227,7 +230,7 @@ function M.resolve(bufnr)
 	bufnr = bufnr or vim.api.nvim_get_current_buf()
 	local filetype = vim.bo[bufnr].filetype
 	local filename = vim.api.nvim_buf_get_name(bufnr)
-	local cwd = uv.cwd()
+	local cwd = cached_cwd
 
 	local cached = resolve_cache[bufnr]
 	if cached and cached.filename == filename and cached.filetype == filetype and cached.cwd == cwd then

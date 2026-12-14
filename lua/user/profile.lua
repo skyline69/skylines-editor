@@ -1,9 +1,20 @@
 local M = {}
 
+local uv = vim.uv or vim.loop
 local PROFILE_VERSION = 4
+local load_cache = nil
 
 local function profile_path()
 	return vim.env.SKYLINE_PROFILE_PATH or (vim.fn.stdpath("state") .. "/skyline-profile.json")
+end
+
+local function stat_signature(path)
+	local stat = uv.fs_stat(path)
+	if not stat then
+		return nil
+	end
+	local mtime = stat.mtime or {}
+	return ("%s:%d:%d:%d"):format(path, mtime.sec or 0, mtime.nsec or 0, stat.size or 0)
 end
 
 function M.default_minimal()
@@ -109,16 +120,23 @@ function M.path()
 end
 
 function M.exists()
-	return (vim.uv or vim.loop).fs_stat(profile_path()) ~= nil
+	return uv.fs_stat(profile_path()) ~= nil
 end
 
 function M.load()
-	if not M.exists() then
+	local path = profile_path()
+	local sig = stat_signature(path)
+	if not sig then
+		load_cache = nil
 		return nil
 	end
+	if load_cache and load_cache.sig == sig then
+		return load_cache.profile
+	end
 
-	local fd = io.open(profile_path(), "r")
+	local fd = io.open(path, "r")
 	if not fd then
+		load_cache = nil
 		return nil
 	end
 
@@ -126,15 +144,21 @@ function M.load()
 	fd:close()
 
 	if not ok or type(decoded) ~= "table" then
+		load_cache = nil
 		return nil
 	end
 
-	return normalize(decoded)
+	local normalized = normalize(decoded)
+	load_cache = { sig = sig, profile = normalized }
+	return normalized
 end
 
 function M.save(profile)
 	local normalized = M.normalize(profile)
-	write_file(profile_path(), normalized)
+	local path = profile_path()
+	write_file(path, normalized)
+	local sig = stat_signature(path)
+	load_cache = sig and { sig = sig, profile = normalized } or nil
 	return normalized
 end
 

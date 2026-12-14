@@ -149,9 +149,12 @@ local items = {
 				event = "VeryLazy",
 				config = function()
 					require("illuminate").configure({
-						delay = 200,
+						delay = 150,
 						disable_keymaps = true,
-						large_file_cutoff = 5000,
+						large_file_cutoff = 2000,
+						should_enable = function(bufnr)
+							return not vim.b[bufnr].skyline_large_file
+						end,
 						filetypes_denylist = { "alpha", "NvimTree", "TelescopePrompt", "checkhealth", "lazy", "mason" },
 					})
 				end,
@@ -168,7 +171,7 @@ local items = {
 				opts = {
 					animation = {
 						enabled = true,
-						duration = 250,
+						duration = 160,
 						animation_type = "fade",
 						window_scoped = true,
 					},

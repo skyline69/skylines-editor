@@ -17,12 +17,32 @@ local function find_repo(specs, repo)
 	return nil
 end
 
-local specs = bundles.resolve_plugins({ "core", "ui", "search", "tree", "git", "syntax" }, {}, {})
+local specs = bundles.resolve_plugins(
+	{ "core", "ui", "search", "tree", "git", "syntax", "lsp" },
+	{ "go" },
+	{ "todo_comments", "illuminate" }
+)
 
 local auto_session = assert(find_repo(specs, "rmagatti/auto-session"), "auto-session spec should exist")
 assert(auto_session.lazy == false, "auto-session should load at startup so sessions can restore on VimEnter")
 assert(auto_session.opts.auto_restore == true, "auto-session should restore sessions on startup")
 assert(auto_session.opts.auto_save == true, "auto-session should save sessions on exit")
+
+local cokeline = assert(find_repo(specs, "willothy/nvim-cokeline"), "cokeline spec should exist")
+assert(cokeline.event == "VeryLazy", "cokeline should stay deferred to VeryLazy off initial file paint")
+
+local lspconfig = assert(find_repo(specs, "neovim/nvim-lspconfig"), "lspconfig spec should exist")
+assert(type(lspconfig.event) == "table", "lspconfig should lazy-load on buffer events")
+assert(not vim.tbl_contains(lspconfig.event, "VeryLazy"), "lspconfig should not load on VeryLazy without buffers")
+
+local lint = assert(find_repo(specs, "mfussenegger/nvim-lint"), "nvim-lint spec should exist")
+assert(lint.ft ~= nil and lint.event == nil, "nvim-lint should lazy-load only for linted filetypes")
+
+local todo = assert(find_repo(specs, "folke/todo-comments.nvim"), "todo-comments spec should exist")
+assert(todo.event == "VeryLazy", "todo-comments should stay deferred to VeryLazy off initial file paint")
+
+local illuminate = assert(find_repo(specs, "RRethy/vim-illuminate"), "vim-illuminate spec should exist")
+assert(illuminate.event == "VeryLazy", "vim-illuminate should stay deferred to VeryLazy off initial file paint")
 
 local telescope = assert(find_repo(specs, "nvim-telescope/telescope.nvim"), "telescope spec should exist")
 assert(telescope.event ~= "VimEnter", "telescope should not load on VimEnter")

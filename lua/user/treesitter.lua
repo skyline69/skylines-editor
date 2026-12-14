@@ -18,20 +18,30 @@ local function as_set(values)
 	return result
 end
 
-local function is_parser_installed(lang, install_dir)
-	if #vim.api.nvim_get_runtime_file("parser/" .. lang .. ".*", false) > 0 then
-		return true
+local function installed_parser_set(install_dir)
+	local installed = {}
+	for _, path in ipairs(vim.api.nvim_get_runtime_file("parser/*", true)) do
+		local name = vim.fs.basename(path):match("^([^.]+)%.")
+		if name then
+			installed[name] = true
+		end
 	end
 	if install_dir then
-		return #vim.fn.glob(install_dir .. "/parser/" .. lang .. ".*", false, true) > 0
+		for _, path in ipairs(vim.fn.glob(install_dir .. "/parser/*", false, true)) do
+			local name = vim.fs.basename(path):match("^([^.]+)%.")
+			if name then
+				installed[name] = true
+			end
+		end
 	end
-	return false
+	return installed
 end
 
 local function missing_languages(languages, install_dir)
+	local installed = installed_parser_set(install_dir)
 	local missing = {}
 	for _, lang in ipairs(languages) do
-		if not is_parser_installed(lang, install_dir) then
+		if not installed[lang] then
 			missing[#missing + 1] = lang
 		end
 	end
