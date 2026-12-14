@@ -38,9 +38,20 @@ assert(type(spec.config) == "function", "nvim-treesitter should use an explicit 
 local ok, err = pcall(spec.config, spec, spec.opts)
 assert(ok, ("nvim-treesitter config should not require removed configs module: %s"):format(err))
 assert(type(setup_opts) == "table", "nvim-treesitter setup should be called through the current module")
+
+installed = nil
+local missing_opts = vim.tbl_extend("force", vim.deepcopy(spec.opts), {
+	ensure_installed = { "lua", "skyline_missing_parser_test" },
+})
+local ok_missing, err_missing = pcall(spec.config, spec, missing_opts)
+assert(ok_missing, ("nvim-treesitter config should install missing parsers cleanly: %s"):format(err_missing))
 assert(
-	vim.tbl_contains(installed, "lua"),
-	"configured treesitter languages should be installed through the current API"
+	installed and vim.tbl_contains(installed, "skyline_missing_parser_test"),
+	"missing treesitter parsers should be installed through the current API"
+)
+assert(
+	not vim.tbl_contains(installed, "lua"),
+	"already-installed treesitter parsers should not be reinstalled on startup"
 )
 
 package.loaded["user.treesitter"] = nil

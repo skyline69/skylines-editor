@@ -12,7 +12,7 @@ local function has_editorconfig(bufnr)
 end
 
 local function maybe_apply_guess_indent(bufnr)
-	if not vim.api.nvim_buf_is_valid(bufnr) then
+	if not vim.api.nvim_buf_is_valid(bufnr) or vim.b[bufnr].skyline_large_file then
 		return
 	end
 

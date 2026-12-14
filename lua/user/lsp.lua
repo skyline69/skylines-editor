@@ -89,7 +89,47 @@ if vim.tbl_contains(vim.g.skyline_active_bundles or {}, "syntax") then
 	table.insert(mason_packages, "tree-sitter-cli")
 end
 
+local uv = vim.uv or vim.loop
+
+local function all_mason_packages_installed(packages)
+	local packages_dir = vim.fn.stdpath("data") .. "/mason/packages"
+	for _, pkg in ipairs(packages) do
+		if not uv.fs_stat(packages_dir .. "/" .. pkg) then
+			return false
+		end
+	end
+	return true
+end
+
+local function server_executable_available(name)
+	local ok, cfg = pcall(function()
+		return vim.lsp.config[name]
+	end)
+	if not ok or type(cfg) ~= "table" then
+		return true
+	end
+	if type(cfg.cmd) == "table" and type(cfg.cmd[1]) == "string" then
+		return vim.fn.executable(cfg.cmd[1]) == 1
+	end
+	return true
+end
+
+local function enable_available_servers()
+	local available = {}
+	for _, name in ipairs(selected.servers) do
+		if server_executable_available(name) then
+			available[#available + 1] = name
+		end
+	end
+	if #available > 0 then
+		vim.lsp.enable(available)
+	end
+end
+
 local function setup_mason_tools()
+	if not package.loaded["mason-tool-installer"] and all_mason_packages_installed(mason_packages) then
+		return
+	end
 	local ok_manager, manager = pcall(require, "user.plugin_manager")
 	if ok_manager and type(manager.is_native_active) == "function" and manager.is_native_active() then
 		manager.load("mason-tool-installer.nvim")
@@ -109,6 +149,9 @@ else
 	})
 end
 
-if #selected.servers > 0 then
-	vim.lsp.enable(selected.servers)
-end
+vim.api.nvim_create_autocmd("User", {
+	pattern = "MasonToolsUpdateCompleted",
+	callback = enable_available_servers,
+})
+
+enable_available_servers()

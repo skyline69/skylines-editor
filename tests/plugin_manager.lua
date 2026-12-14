@@ -156,3 +156,67 @@ end
 
 local explicit = main_module({ name = "guess-indent.nvim", main = "guess-indent" })
 assert(explicit == "guess-indent", "main_module should honor explicit spec.main field")
+
+-- Verify ft-lazy plugins handle Vimscript FileType autocmds (nil id) and replay new FileType autocmds.
+vim.cmd("autocmd FileType skyline_ft_test let b:skyline_vimscript_ft = 1")
+local ft_replay_fired = false
+local original_packadd = vim.cmd.packadd
+vim.pack = {
+	add = function() end,
+}
+vim.fn.has = function(feature)
+	if feature == "nvim-0.12" then
+		return 1
+	end
+	return original_has(feature)
+end
+vim.cmd.packadd = function() end
+manager.setup({
+	{
+		"example/ft-replay-test.nvim",
+		ft = "skyline_ft_test",
+		config = function()
+			vim.api.nvim_create_autocmd("FileType", {
+				group = vim.api.nvim_create_augroup("SkylineFtReplayTest", { clear = true }),
+				pattern = "skyline_ft_test",
+				callback = function()
+					ft_replay_fired = true
+				end,
+			})
+		end,
+	},
+})
+local ft_buf = vim.api.nvim_create_buf(false, true)
+vim.bo[ft_buf].filetype = "skyline_ft_test"
+vim.wait(100, function()
+	return ft_replay_fired
+end)
+assert(ft_replay_fired, "ft-lazy plugin FileType autocmd should replay for the triggering buffer")
+
+-- Verify cmd-lazy plugins forward both zero-arg and multi-arg commands on first invocation.
+local cmd_invocations = {}
+manager.setup({
+	{
+		"example/cmd-loader-test.nvim",
+		cmd = { "SkylineCmdNoArg", "SkylineCmdWithArgs" },
+		config = function()
+			vim.api.nvim_create_user_command("SkylineCmdNoArg", function()
+				cmd_invocations[#cmd_invocations + 1] = "noarg"
+			end, {})
+			vim.api.nvim_create_user_command("SkylineCmdWithArgs", function(opts)
+				cmd_invocations[#cmd_invocations + 1] = table.concat(opts.fargs, ",")
+			end, { nargs = "*" })
+		end,
+	},
+})
+vim.cmd("SkylineCmdNoArg")
+assert(cmd_invocations[1] == "noarg", "zero-arg cmd-lazy command should run on first invocation")
+vim.cmd("SkylineCmdWithArgs foo bar")
+assert(cmd_invocations[2] == "foo,bar", "cmd-lazy command should forward fargs on invocation")
+pcall(vim.api.nvim_del_user_command, "SkylineCmdNoArg")
+pcall(vim.api.nvim_del_user_command, "SkylineCmdWithArgs")
+
+vim.cmd.packadd = original_packadd
+vim.pack = original_pack
+vim.fn.has = original_has
+pcall(vim.api.nvim_del_augroup_by_name, "SkylineFtReplayTest")

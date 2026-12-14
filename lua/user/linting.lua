@@ -55,11 +55,15 @@ local function available_linters(lint, ft)
 end
 
 function M.lint()
+	local bufnr = vim.api.nvim_get_current_buf()
+	if vim.b[bufnr].skyline_large_file then
+		return
+	end
 	local ok, lint = pcall(require, "lint")
 	if not ok then
 		return
 	end
-	local ft = vim.bo[vim.api.nvim_get_current_buf()].filetype
+	local ft = vim.bo[bufnr].filetype
 	local names = available_linters(lint, ft)
 	if #names == 0 then
 		return

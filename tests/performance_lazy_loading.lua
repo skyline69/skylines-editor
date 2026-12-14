@@ -82,10 +82,19 @@ assert(vim.tbl_contains(enabled_servers, "lua_ls"), "selected servers should be 
 assert(vim.tbl_contains(enabled_servers, "rust_analyzer"), "selected servers should be enabled")
 assert(not vim.tbl_contains(enabled_servers, "pyright"), "unselected servers should not be enabled")
 assert(mason_setup, "mason-tool-installer should run on VeryLazy")
-assert(vim.tbl_contains(mason_setup.ensure_installed, "lua_ls"), "selected language packages should still install")
+assert(
+	vim.tbl_contains(mason_setup.ensure_installed, "lua-language-server"),
+	"selected language packages should still install"
+)
 assert(
 	vim.tbl_contains(mason_setup.ensure_installed, "rust-analyzer"),
 	"selected language packages should still install"
+)
+assert(
+	vim.lsp.config["*"]
+		and vim.lsp.config["*"].capabilities
+		and vim.lsp.config["*"].capabilities.textDocument.completion.completionItem.snippetSupport == true,
+	"LSP default config should advertise completion capabilities before blink.cmp loads"
 )
 
 vim.lsp = original_lsp

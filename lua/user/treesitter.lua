@@ -18,12 +18,33 @@ local function as_set(values)
 	return result
 end
 
-local function install_languages(treesitter, languages)
-	if #languages == 0 or type(treesitter.install) ~= "function" then
+local function is_parser_installed(lang, install_dir)
+	if #vim.api.nvim_get_runtime_file("parser/" .. lang .. ".*", false) > 0 then
+		return true
+	end
+	if install_dir then
+		return #vim.fn.glob(install_dir .. "/parser/" .. lang .. ".*", false, true) > 0
+	end
+	return false
+end
+
+local function missing_languages(languages, install_dir)
+	local missing = {}
+	for _, lang in ipairs(languages) do
+		if not is_parser_installed(lang, install_dir) then
+			missing[#missing + 1] = lang
+		end
+	end
+	return missing
+end
+
+local function install_languages(treesitter, languages, install_dir)
+	local missing = missing_languages(languages, install_dir)
+	if #missing == 0 or type(treesitter.install) ~= "function" then
 		return
 	end
 
-	local ok, err = pcall(treesitter.install, languages)
+	local ok, err = pcall(treesitter.install, missing)
 	if not ok then
 		vim.notify(("Treesitter parser install failed: %s"):format(err), vim.log.levels.WARN)
 	end
@@ -50,7 +71,7 @@ function M.setup(opts)
 
 	local languages = as_list(opts.ensure_installed)
 	if opts.auto_install ~= false then
-		install_languages(treesitter, languages)
+		install_languages(treesitter, languages, opts.install_dir)
 	end
 
 	local highlight_enabled = opts.highlight and opts.highlight.enable == true
@@ -64,6 +85,9 @@ function M.setup(opts)
 		group = vim.api.nvim_create_augroup("SkylineTreesitter", { clear = true }),
 		pattern = languages,
 		callback = function(event)
+			if vim.b[event.buf].skyline_large_file then
+				return
+			end
 			local filetype = vim.bo[event.buf].filetype
 			if highlight_enabled then
 				pcall(vim.treesitter.start, event.buf)

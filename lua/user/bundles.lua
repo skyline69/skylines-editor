@@ -80,11 +80,9 @@ local bundles = {
 					dependencies = {
 						"nvim-lua/plenary.nvim",
 						"nvim-tree/nvim-web-devicons",
-						"stevearc/resession.nvim",
 					},
 					config = true,
 				},
-				{ "stevearc/resession.nvim", lazy = true, opts = {} },
 				{
 					"rmagatti/auto-session",
 					lazy = false,
@@ -269,7 +267,6 @@ local bundles = {
 					cmd = { "Mason", "MasonInstall", "MasonUpdate", "MasonUninstall", "MasonUninstallAll", "MasonLog" },
 					opts = {},
 				},
-				{ "mason-org/mason-lspconfig.nvim", lazy = true },
 				{
 					"WhoIsSethDaniel/mason-tool-installer.nvim",
 					cmd = { "MasonToolsInstall", "MasonToolsUpdate", "MasonToolsClean" },
@@ -295,24 +292,13 @@ local bundles = {
 					"saghen/blink.cmp",
 					event = "InsertEnter",
 					version = "1.*",
-					dependencies = {
-						{
-							"L3MON4D3/LuaSnip",
-							main = "luasnip",
-							lazy = true,
-							version = "2.*",
-							build = (vim.fn.has("win32") == 1 or vim.fn.executable("make") == 0) and nil
-								or "make install_jsregexp",
-							opts = {},
-						},
-					},
 					opts = {
 						keymap = { preset = "super-tab" },
 						appearance = { nerd_font_variant = "mono" },
 						completion = { documentation = { auto_show = true, auto_show_delay_ms = 500 } },
 						sources = { default = { "lsp", "path", "snippets" } },
-						snippets = { preset = "luasnip" },
-						fuzzy = { implementation = "lua" },
+						snippets = { preset = "default" },
+						fuzzy = { implementation = "prefer_rust" },
 						signature = { enabled = true },
 					},
 				},

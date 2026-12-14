@@ -1,10 +1,5 @@
 {
   "plugins": {
-    "LuaSnip": {
-      "rev": "642b0c595e11608b4c18219e93b88d7637af27bc",
-      "src": "https://github.com/L3MON4D3/LuaSnip.git",
-      "version": "2.0.0 - 3.0.0"
-    },
     "alpha-nvim": {
       "rev": "764cb9e230ac64c22074085a89dfc2b59ef42ea0",
       "src": "https://github.com/goolord/alpha-nvim.git"
@@ -54,10 +49,6 @@
     "lualine.nvim": {
       "rev": "221ce6b2d999187044529f49da6554a92f740a96",
       "src": "https://github.com/nvim-lualine/lualine.nvim.git"
-    },
-    "mason-lspconfig.nvim": {
-      "rev": "761d376b5fbe6b21f659432ffadc1205c660176c",
-      "src": "https://github.com/mason-org/mason-lspconfig.nvim.git"
     },
     "mason-tool-installer.nvim": {
       "rev": "443f1ef8b5e6bf47045cb2217b6f748a223cf7dc",
@@ -130,10 +121,6 @@
     "render-markdown.nvim": {
       "rev": "d0eec75532054052517b493f70d9e804fb40a35c",
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim.git"
-    },
-    "resession.nvim": {
-      "rev": "da1ae75c18a7ca833f3b09548c202dfd7f5bf4ac",
-      "src": "https://github.com/stevearc/resession.nvim.git"
     },
     "telescope-fzf-native.nvim": {
       "rev": "b25b749b9db64d375d782094e2b9dce53ad53a40",

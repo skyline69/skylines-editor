@@ -1,5 +1,23 @@
 local M = {}
 
+local uv = vim.uv or vim.loop
+local root_cache = {}
+local cache_group = vim.api.nvim_create_augroup("SkylineProjectRootCache", { clear = true })
+
+vim.api.nvim_create_autocmd("DirChanged", {
+	group = cache_group,
+	callback = function()
+		root_cache = {}
+	end,
+})
+
+vim.api.nvim_create_autocmd({ "BufFilePost", "BufWipeout" }, {
+	group = cache_group,
+	callback = function(ev)
+		root_cache[ev.buf] = nil
+	end,
+})
+
 local default_markers = {
 	".git",
 	"package.json",
@@ -13,7 +31,6 @@ local default_markers = {
 }
 
 local function has_marker(path, markers)
-	local uv = vim.uv or vim.loop
 	for _, marker in ipairs(markers) do
 		if uv.fs_stat(vim.fs.joinpath(path, marker)) then
 			return true
@@ -38,11 +55,26 @@ function M.find_root(path, markers)
 	return nil
 end
 
+function M.clear_cache(bufnr)
+	if bufnr then
+		root_cache[bufnr] = nil
+	else
+		root_cache = {}
+	end
+end
+
 function M.root_for_buf(bufnr)
 	bufnr = bufnr or vim.api.nvim_get_current_buf()
 	local file = vim.api.nvim_buf_get_name(bufnr)
-	local start = file == "" and vim.uv.cwd() or vim.fs.dirname(file)
-	return M.find_root(start) or vim.uv.cwd()
+	local cwd = uv.cwd()
+	local cached = root_cache[bufnr]
+	if cached and cached.file == file and cached.cwd == cwd then
+		return cached.root
+	end
+	local start = file == "" and cwd or vim.fs.dirname(file)
+	local root = M.find_root(start) or cwd
+	root_cache[bufnr] = { file = file, cwd = cwd, root = root }
+	return root
 end
 
 function M.root_name(bufnr)

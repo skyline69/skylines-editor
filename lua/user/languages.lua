@@ -24,7 +24,7 @@ local catalog = {
 		label = "Lua",
 		description = "Neovim and Lua projects.",
 		servers = { "lua_ls" },
-		packages = { pkg("lua_ls"), pkg("stylua") },
+		packages = { pkg("lua-language-server", "lua_ls"), pkg("stylua") },
 	},
 	python = {
 		label = "Python",

@@ -111,7 +111,7 @@ local items = {
 					vim.schedule(function()
 						local colorizer = require("colorizer")
 						colorizer.setup(opts)
-						if vim.api.nvim_buf_is_valid(bufnr) then
+						if vim.api.nvim_buf_is_valid(bufnr) and not vim.b[bufnr].skyline_large_file then
 							colorizer.attach_to_buffer(bufnr)
 						end
 					end)
@@ -165,7 +165,6 @@ local items = {
 			{
 				"y3owk1n/undo-glow.nvim",
 				version = "*",
-				event = "VeryLazy",
 				opts = {
 					animation = {
 						enabled = true,

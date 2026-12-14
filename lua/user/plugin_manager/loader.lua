@@ -150,9 +150,12 @@ local function create_cmd_loader(state, spec, command)
 		M.load(state, name)
 		local cmd = {
 			cmd = command,
-			args = opts.args,
 			bang = opts.bang,
+			mods = opts.smods,
 		}
+		if opts.fargs and #opts.fargs > 0 then
+			cmd.args = opts.fargs
+		end
 		if opts.range and opts.range > 0 then
 			cmd.range = { opts.line1, opts.line2 }
 		end
@@ -214,6 +217,62 @@ function M.create_build_hooks(state)
 	})
 end
 
+local function snapshot_filetype_autocmds()
+	local ids = {}
+	local groups = {}
+	for _, ac in ipairs(vim.api.nvim_get_autocmds({ event = "FileType" })) do
+		if ac.id then
+			ids[ac.id] = true
+		end
+		if ac.group_name then
+			groups[ac.group_name] = true
+		end
+	end
+	return ids, groups
+end
+
+local function replay_new_filetype_autocmds(before_ids, before_groups, bufnr, match)
+	local new_groups = {}
+	local seen_groups = {}
+	local ungrouped = {}
+
+	for _, ac in ipairs(vim.api.nvim_get_autocmds({ event = "FileType" })) do
+		local is_new = (ac.id and not before_ids[ac.id]) or (ac.group_name and not before_groups[ac.group_name])
+		if is_new and ac.group_name ~= "SkylinePackLazyLoad" then
+			if ac.group_name then
+				if not seen_groups[ac.group_name] then
+					seen_groups[ac.group_name] = true
+					new_groups[#new_groups + 1] = ac.group_name
+				end
+			elseif type(ac.callback) == "function" and (ac.pattern == "*" or ac.pattern == match) then
+				ungrouped[#ungrouped + 1] = ac.callback
+			end
+		end
+	end
+
+	if #new_groups == 0 and #ungrouped == 0 then
+		return
+	end
+
+	vim.schedule(function()
+		if not vim.api.nvim_buf_is_valid(bufnr) or vim.bo[bufnr].filetype ~= match then
+			return
+		end
+		vim.api.nvim_buf_call(bufnr, function()
+			for _, g in ipairs(new_groups) do
+				pcall(vim.api.nvim_exec_autocmds, "FileType", {
+					group = g,
+					pattern = match,
+					modeline = false,
+				})
+			end
+			for _, cb in ipairs(ungrouped) do
+				pcall(cb, { buf = bufnr, match = match, event = "FileType" })
+			end
+		end)
+	end)
+end
+
 function M.create_lazy_loaders(state)
 	local group = vim.api.nvim_create_augroup("SkylinePackLazyLoad", { clear = true })
 	for _, name in ipairs(state.registry:names()) do
@@ -229,8 +288,14 @@ function M.create_lazy_loaders(state)
 				group = group,
 				once = true,
 				pattern = ft,
-				callback = function()
-					M.load(state, name)
+				callback = function(ev)
+					if state.loaded[name] then
+						return
+					end
+					local before_ids, before_groups = snapshot_filetype_autocmds()
+					if M.load(state, name) and vim.api.nvim_buf_is_valid(ev.buf) then
+						replay_new_filetype_autocmds(before_ids, before_groups, ev.buf, ev.match)
+					end
 				end,
 			})
 		end

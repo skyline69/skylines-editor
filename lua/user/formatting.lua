@@ -1,5 +1,31 @@
 local M = {}
 
+local uv = vim.uv or vim.loop
+local resolve_cache = {}
+local cache_group = vim.api.nvim_create_augroup("SkylineFormatCache", { clear = true })
+
+vim.api.nvim_create_autocmd({ "DirChanged", "FocusGained" }, {
+	group = cache_group,
+	callback = function()
+		resolve_cache = {}
+	end,
+})
+
+vim.api.nvim_create_autocmd({ "BufWritePost", "BufFilePost", "FileType", "BufWipeout" }, {
+	group = cache_group,
+	callback = function(ev)
+		resolve_cache[ev.buf] = nil
+	end,
+})
+
+function M.clear_cache(bufnr)
+	if bufnr then
+		resolve_cache[bufnr] = nil
+	else
+		resolve_cache = {}
+	end
+end
+
 local web_filetypes = {
 	javascript = true,
 	javascriptreact = true,
@@ -201,38 +227,55 @@ function M.resolve(bufnr)
 	bufnr = bufnr or vim.api.nvim_get_current_buf()
 	local filetype = vim.bo[bufnr].filetype
 	local filename = vim.api.nvim_buf_get_name(bufnr)
+	local cwd = uv.cwd()
 
+	local cached = resolve_cache[bufnr]
+	if cached and cached.filename == filename and cached.filetype == filetype and cached.cwd == cwd then
+		return cached.info
+	end
+
+	local info
 	if web_filetypes[filetype] then
 		local project = web_project_formatter(filename)
 		if project then
 			project.filetype = filetype
-			return project
+			info = project
 		end
 	end
 
-	local fallback = fallback_by_ft[filetype]
-	if fallback then
-		return {
-			source = "fallback",
-			filetype = filetype,
-			root = dirname(filename),
-			formatters = vim.deepcopy(fallback),
-			lsp_format = "never",
-		}
+	if not info then
+		local fallback = fallback_by_ft[filetype]
+		if fallback then
+			info = {
+				source = "fallback",
+				filetype = filetype,
+				root = dirname(filename),
+				formatters = vim.deepcopy(fallback),
+				lsp_format = "never",
+			}
+		else
+			info = {
+				source = "lsp-fallback",
+				filetype = filetype,
+				root = dirname(filename),
+				formatters = {},
+				lsp_format = "fallback",
+			}
+		end
 	end
 
-	return {
-		source = "lsp-fallback",
+	resolve_cache[bufnr] = {
+		filename = filename,
 		filetype = filetype,
-		root = dirname(filename),
-		formatters = {},
-		lsp_format = "fallback",
+		cwd = cwd,
+		info = info,
 	}
+	return info
 end
 
 function M.inspect(bufnr)
 	bufnr = bufnr or vim.api.nvim_get_current_buf()
-	local info = M.resolve(bufnr)
+	local info = vim.deepcopy(M.resolve(bufnr))
 	info.filename = vim.api.nvim_buf_get_name(bufnr)
 	return info
 end
