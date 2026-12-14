@@ -23,7 +23,7 @@
 
 ## Plugin Manager
 Skyline ships its own compatibility layer (`lua/user/plugin_manager.lua`):
-- Native `vim.pack` is used on Neovim 0.12+. Lockfile: `nvim-pack-lock.json` (tracked).
+- Native `vim.pack` is used on Neovim 0.12+. Lockfile: `nvim-pack-lock.json` (gitignored).
 - Lazy.nvim is used as a fallback for older Neovim. Lockfile: `lazy-lock.json` (gitignored).
 - Force the fallback with `SKYLINE_PLUGIN_MANAGER=lazy nvim`.
 

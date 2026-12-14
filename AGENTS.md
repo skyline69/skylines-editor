@@ -6,7 +6,7 @@ This repository is a small Neovim configuration written in Lua. `init.lua` is th
 ## Plugin Manager
 `lua/user/plugin_manager.lua` provides a compatibility layer that:
 
-- Uses native `vim.pack` on Neovim 0.12+ (lockfile: `nvim-pack-lock.json`).
+- Uses native `vim.pack` on Neovim 0.12+ (lockfile: `nvim-pack-lock.json`, gitignored).
 - Falls back to lazy.nvim on older Neovim (lockfile: `lazy-lock.json`, gitignored).
 - Force the fallback with `SKYLINE_PLUGIN_MANAGER=lazy nvim`.
 
