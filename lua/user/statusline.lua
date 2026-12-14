@@ -160,8 +160,8 @@ function M.lsp_status()
 
 	local clients = vim.lsp.get_clients({ bufnr = bufnr })
 	if #clients == 0 then
-		lsp_status_cache[bufnr] = "lsp:…"
-		return "lsp:…"
+		lsp_status_cache[bufnr] = ""
+		return ""
 	end
 
 	local names = {}

@@ -41,6 +41,23 @@ vim.cmd.cd(old_cwd)
 
 assert(statusline.lsp_activity_status() == "", "lsp_activity_status should be empty when noice progress is unavailable")
 
+local lsp_buf = vim.api.nvim_create_buf(false, false)
+vim.bo[lsp_buf].filetype = "lua"
+vim.api.nvim_set_current_buf(lsp_buf)
+assert(statusline.lsp_status() == "", "lsp_status should be empty when no LSP client is attached")
+
+local orig_get_clients = vim.lsp.get_clients
+vim.lsp.get_clients = function(filter)
+	if filter and filter.bufnr == lsp_buf then
+		return { { name = "lua_ls" } }
+	end
+	return orig_get_clients(filter)
+end
+vim.api.nvim_exec_autocmds("LspAttach", { buffer = lsp_buf })
+assert(statusline.lsp_status() == "lsp:lua_ls", "lsp_status should list attached LSP clients")
+vim.lsp.get_clients = orig_get_clients
+vim.api.nvim_buf_delete(lsp_buf, { force = true })
+
 local has_activity_component = false
 local has_client_component = false
 for _, component in ipairs(opts.sections.lualine_x) do
